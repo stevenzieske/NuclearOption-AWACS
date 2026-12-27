@@ -1,0 +1,132 @@
+# Nuclear Option AWACS: plan
+
+A live AWACS scope for [Nuclear Option](https://store.steampowered.com/app/2168680/) on a second monitor, with a spoken controller from a local TTS model. Nothing is built yet. Researched 2026-12-27.
+
+## Goals
+
+1. A radar screen that looks and reads like a NATO air surveillance console.
+2. Radio calls like a real AWACS controller, in a male or female voice that sounds as human as possible.
+3. Nothing the player cannot see in game (own sensors or datalink) is ever drawn or spoken.
+4. Everything runs on this PC. No cloud service.
+
+Not in the first version: voice input (you ask with buttons), a controller role for friends over LAN, commands to the game.
+
+## Architecture
+
+| Part | Tech | Job |
+|---|---|---|
+| Mod | C#, BepInEx 5 | reads what your faction knows, streams it on `127.0.0.1` (server-sent events, token) |
+| Scope | TypeScript, Preact, Vite | draws the scope, decides what to call, plays the audio |
+| Voice service | small local process, language follows the chosen model | text and voice in, audio out; serves the built page |
+
+The scope opens in a browser, full screen on the second monitor. The call logic lives with the scope, so it can only speak about what the scope received.
+
+Reuse from `~/Projects/SeaPower-Calculator` (`master`): the mod's server with token and origin check (`mod/Server.cs`; it accepts only `Origin: null`, so allow exactly the voice service's origin, and give the voice service the same Host, Origin and token checks), symbol paths (`src/symbols.ts`), map pan and zoom, incoming warnings, event log.
+
+## Visibility rule
+
+The rule is what the in-game map shows. The mod is the only place that filters: what it does not send cannot leak.
+
+- Side: only `GameManager.GetLocalHQ`. No local side, nothing is sent. On a side or mission change, history, call queue and kept events are cleared.
+- Send your own faction's units, plus the entries of your `FactionHQ.trackingDatabase`. Skip units the map skips (`disabled`, `mapIconSize <= 0`).
+- Position of a hostile: the true position only while `TrackingInfo.Observed()` is true, as the map does. Otherwise repeat the last one sent. Send `observed` and the age.
+- Do not use `GetPosition()` / `TryGetKnownPosition` alone: they return the true position for 4 s after a spot.
+- Heading and speed are computed from the positions sent.
+- Lost tracks: the database seems to keep an entry until the unit dies or changes side. So `FADED`, reacquire and dropping a track go by `Observed()` and age. A removed entry is never called and never vanishes at once, or you would learn of a kill you did not see.
+- Missiles: those with a map icon, plus `MissileWarning.knownMissiles` of your aircraft.
+- Jamming: while `CombatHUD.jamAccumulation > 0` the map scatters its icons. Send the value; the scope degrades and holds position calls.
+- Test: a recorded snapshot, and a side-by-side check with the in-game map with radar on, off and jammed. Repeat it after each game update.
+
+These come from reading the installed `Assembly-CSharp.dll`, not from running the game.
+
+## Scope and symbology
+
+Standard: APP-6 / MIL-STD-2525 air track symbols, the published NATO set. The exact screens of a real E-3 console were not found in public sources, so the layout is modelled on air surveillance scopes, not copied from one.
+
+- Background: the in-game map (`DynamicMap.mapImage`, sent by the mod once per mission, never stored in the repo), aligned to world coordinates, with pan and zoom. Dimmed so symbols stay readable, with a brightness control down to plain black.
+- Friend cyan, hostile red, neutral green. The game's map always shows type and side, so there are no unknown tracks.
+- Each track: symbol, velocity leader (distance flown in the next 60 s), history dots, data block (track number or callsign, altitude in hundreds of feet, speed in knots, type).
+- Bullseye: a point you set by clicking, remembered per map (default: map centre). The game code has no "bullseye" text.
+- Range rings and compass rose.
+- Groups bracketed with their count; your own aircraft marked apart.
+- Click a track to hook it: readout with BRAA from you and position from bullseye.
+- Declutter switches, range scale, track list, alert line.
+- Units: feet, knots, nautical miles; metric as a setting.
+- Data blocks do not jump: one of four fixed corners, kept while it fits.
+
+General UI (top bar, settings, buttons, dialogs, status bar) follows the T-Rext design system, with light and dark theme. The scope stays dark in both. Extend the existing `MapSymbol` and `LiveMap` components, and sync changes back with the `design-system-sync` skill.
+
+## Calls
+
+Brevity after the public multi-service brevity codes (ATP 1-02.1). Check wording and aspect limits against the current publication before writing the rules.
+
+| Call | When |
+|---|---|
+| `PICTURE` | on request, and at mission start: groups from bullseye |
+| `BOGEY DOPE` | on request: BRAA of the nearest group from you |
+| `DECLARE` | on request for the hooked track: hostile, friendly, neutral |
+| `THREAT` | a hostile group comes inside the threat range and you are not yet engaging it |
+| `NEW GROUP` / `POP-UP` | new track; pop-up when it appears close |
+| `MERGED` | you and a hostile are within 3 nm |
+| `FADED` | a track is lost |
+
+Example: "Viper one one, Magic, threat, group BRAA two seven zero, fifteen, eight thousand, hot, hostile."
+
+Rules:
+
+- Grouping: contacts within 3 nm are one group.
+- Priority queue: `THREAT` interrupts, the rest wait. A call is rebuilt from current data right before it is spoken, and dropped if it is no longer true.
+- No repeats: per group, a new call only on a real change or after a set time.
+- Numbers are written out the radio way before synthesis ("zero niner zero").
+- Settings: your callsign, AWACS callsign, male or female voice, volume, which calls are on, mute.
+- Buttons and keys for the requests (keys work only while the scope window has focus).
+
+## Voice
+
+Runs on the CPU, so the game keeps the GPU (this PC: RX 7900, 32 threads). The scope page plays the sound, after one click to allow audio.
+
+Pick the model by ear, not from spec sheets:
+
+| Candidate | For | Against |
+|---|---|---|
+| Kokoro-82M (Apache-2.0) | small and fast; female `af_heart` rated A | best male voices only rated C+ |
+| Pocket TTS (MIT) | about 6x real time on 2 cores of a laptop CPU, voice cloning from a WAV | naturalness for this use unknown |
+| Chatterbox Nano / Turbo (MIT) | cloning from a 10 s clip; Nano 3x real time on 8 cores | retired, no more updates; watermarks its output |
+| Qwen3-TTS (Apache-2.0) | cloning, 10 languages | speed on this PC unknown, probably wants the GPU |
+
+- Bake-off: the same 15 calls, male and female, with and without the radio effect. You choose. Measure time to first sound while the game runs; target under 1 s for `THREAT`.
+- Radio effect (band-pass, compression, squelch click) in Web Audio, switchable.
+- A quicker, tighter delivery on `THREAT` comes from a second reference clip, where the model supports cloning.
+- Reference clips: only your own recordings or clips licensed for this. No clone of a real person without consent.
+
+## Existing mods
+
+| Mod | What it has | Gap |
+|---|---|---|
+| [NOTacMap](https://github.com/Big-LouDE/NOTacMap) (MIT) | read-only second-screen map, server-sent events, checked with game 0.35.4 | no AWACS scope or voice mentioned; no general "detected only" rule documented |
+| [NOXMFD](https://github.com/roke77/NOXMFD) (MIT) | cockpit displays in a browser, needs 0.35 or later | patches some game methods; no voice |
+
+Both are good reading for how to get the data. Code taken from them keeps their license notice. Pick a port they do not use.
+
+## Steps
+
+Each step ends with something you can try.
+
+1. **Spike (go / no-go).** First check the game's and servers' rules on mods. Install BepInEx (Proton launch option `WINEDLLOVERRIDES="winhttp=n,b" %command%`). A test mod dumps your faction's tracks once a second and saves the map picture once. Done when the list and the picture match the in-game map in single player and on a server as a client. Stop if it cannot.
+2. **Voice bake-off** (independent of step 1). Done when you picked the model, one male and one female voice.
+3. **Data stream and recorder.** The mod streams snapshots, which include your current targets (`THREAT` needs them), mission time, `observed`, age and jamming; the scope records and replays them, so all later work runs without the game.
+4. **Scope.** In-game map background, symbols, data blocks, bullseye, hook, track list, settings.
+5. **Call engine.** Grouping, BRAA, aspect, the call table and queue, text only, tested with `node --test` on recorded snapshots.
+6. **Voice.** Connect the voice service, radio effect, male/female switch.
+7. **Polish.** Fly with it, tune thresholds and how often it talks. Write `README.md`, add `projects/nuclear-option-awacs.md` to AgentHome.
+
+## Rules
+
+- Read only: the mod sends no commands to the game.
+- Never commit game files, game DLLs, decompiled code, the token or voice model weights.
+- Installed game: `~/.local/share/Steam/steamapps/common/Nuclear Option`, build `11f64f2adfb3`, Unity with Mono, networking with Mirage.
+
+## Open
+
+- Rules of the game and of servers on mods: not found yet (step 1).
+- GitHub repo: public or private.
