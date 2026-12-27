@@ -11,7 +11,15 @@ body { background: var(--bg); color: var(--text); font-family: var(--font-sans, 
 .spacer { flex: 1; }
 .body { flex: 1; display: flex; min-height: 0; }
 main { flex: 1; min-width: 0; position: relative; }
-aside { width: 300px; flex: none; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); box-sizing: border-box; border-left: 1px solid var(--border); background: var(--surface); min-height: 0; overflow: auto; }
+/* A panel column on each side of the map. Neither scrolls: there is no hand free for that in flight. */
+aside { width: clamp(240px, 19vw, 300px); flex: none; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); box-sizing: border-box; background: var(--surface); min-height: 0; overflow: hidden; }
+.left { border-right: 1px solid var(--border); }
+.right { border-left: 1px solid var(--border); }
+.right > * { flex: none; }
+/* The list takes what is left and shows whole rows only: those that do not fit wrap out of sight. */
+.list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.list ul { flex: 1; min-height: 0; display: flex; flex-direction: column; flex-wrap: wrap; overflow: hidden; column-gap: 100%; }
+.list li { width: 100%; box-sizing: border-box; }
 aside form { display: flex; gap: var(--space-2); }
 aside form .input { flex: 1; }
 .card { display: flex; flex-direction: column; gap: var(--space-2); background: var(--bg); }
@@ -41,9 +49,11 @@ aside form .input { flex: 1; }
   .spacer { display: none; }
 }
 @media (max-width: 700px) {
-  .body { flex-direction: column; }
-  main { flex: none; height: 60%; }
-  aside { width: 100%; flex: 1; border-left: 0; border-top: 1px solid var(--border); }
+  /* A phone has no room for columns: the map on top, the panels below, and the page scrolls. */
+  .body { flex-direction: column; overflow: auto; }
+  main { order: -1; flex: none; height: 60%; }
+  aside { width: 100%; overflow: visible; border: 0; border-top: 1px solid var(--border); }
+  .list, .list ul { flex: none; flex-wrap: nowrap; }
 }
 /* Room for the longest call, so what is below never moves when one is said. */
 .voice .said { height: 7.5em; overflow-y: auto; }
@@ -53,3 +63,10 @@ aside form .input { flex: 1; }
 #voice-settings .interval { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); }
 #voice-settings .interval .field { min-width: 0; margin: 0; }
 #voice-settings .interval .input { box-sizing: border-box; width: 100%; min-width: 0; }
+/* A low screen: tighter, so the right column still fits. */
+@media (max-height: 800px) and (min-width: 701px) {
+  aside { gap: var(--space-2); padding: var(--space-2); }
+  aside .card { gap: var(--space-1); padding: var(--space-2) var(--space-3); }
+  .voice .said { height: 4.5em; }
+  .hooked { height: 17rem; }
+}

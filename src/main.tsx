@@ -191,6 +191,29 @@ function App() {
         </button>
       </header>
       <div class="body">
+        <aside class="left">
+          <section class="card hooked">
+            <h2 class="panel-title">Hooked track</h2>
+            {track ? <Readout track={track} me={me} eye={eye} metric={metric} jammed={jammed} /> : <p class="field-hint">Click a track on the scope or in the list.</p>}
+          </section>
+          <section class="list">
+            <h2 class="panel-title">
+              Tracks <span class="num">{listed.length}</span>
+            </h2>
+            <ul class="stock">
+              {listed.map(({ t, at }) => (
+                <li key={t.id} class={t.lost ? 'lost' : ''}>
+                  <button class="link" aria-current={t.id === hooked} onClick={() => setHooked(t.id)}>
+                    <span class={`dot ${t.side}`} /> {t.id} {t.name}
+                  </button>
+                  <strong class="num">
+                    {jammed ? 'jammed' : `${degrees(at.bearing)} / ${distance(at.miles, metric)}`}
+                  </strong>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </aside>
         <main>
           <Scope
             picture={picture}
@@ -221,7 +244,7 @@ function App() {
             {problem && <p class="note note-danger">{problem}</p>}
           </div>
         </main>
-        <aside>
+        <aside class="right">
           <form
             class="row"
             onSubmit={(e) => {
@@ -233,10 +256,6 @@ function App() {
             <input class="input" name="token" type="password" aria-label="Token" placeholder="Token" defaultValue={token} autocomplete="off" />
             <button class="btn btn-sm btn-primary">Connect</button>
           </form>
-          <section class="card hooked">
-            <h2 class="panel-title">Hooked track</h2>
-            {track ? <Readout track={track} me={me} eye={eye} metric={metric} jammed={jammed} /> : <p class="field-hint">Click a track on the scope or in the list.</p>}
-          </section>
           <Voice picture={picture} feed={feed} bullseye={eye} token={token} />
           <section class="card">
             <h2 class="panel-title">Display</h2>
@@ -278,21 +297,6 @@ function App() {
             <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting && !!eye} disabled={!eye} onClick={() => setSetting(!setting)}>
               {setting && eye ? 'Click the scope' : 'Set bullseye'}
             </button>
-          </section>
-          <section class="list">
-            <h2 class="panel-title">Tracks</h2>
-            <ul class="stock">
-              {listed.map(({ t, at }) => (
-                <li key={t.id} class={t.lost ? 'lost' : ''}>
-                  <button class="link" aria-current={t.id === hooked} onClick={() => setHooked(t.id)}>
-                    <span class={`dot ${t.side}`} /> {t.id} {t.name}
-                  </button>
-                  <strong class="num">
-                    {jammed ? 'jammed' : `${degrees(at.bearing)} / ${distance(at.miles, metric)}`}
-                  </strong>
-                </li>
-              ))}
-            </ul>
           </section>
         </aside>
       </div>
