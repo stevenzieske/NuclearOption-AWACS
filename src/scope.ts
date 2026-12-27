@@ -3,7 +3,7 @@
 export type Side = 'own' | 'neutral' | 'hostile';
 export type Kind = 'air' | 'heli' | 'missile' | 'ship' | 'vehicle' | 'building' | 'other';
 export type Unit = { id: number; side: Side; kind: Kind; name: string; x: number; z: number; alt: number; seen: boolean; age: number };
-export type Snapshot = { mission: number; time: number; jam: number; me: number | null; targets: number[]; incoming: number[]; units: Unit[] };
+export type Snapshot = { mission: number; time: number; paused?: boolean; jam: number; me: number | null; targets: number[]; incoming: number[]; units: Unit[] };
 export type MapPicture = { name: string; width: number; height: number; image: string };
 export type Point = { x: number; z: number };
 
@@ -17,11 +17,11 @@ export type Track = Unit & {
   samples: Sample[];
   removedAt?: number;
 };
-export type Picture = { mission: number; time: number; jam: number; me: number | null; targets: number[]; incoming: number[]; tracks: Map<number, Track> };
+export type Picture = { mission: number; time: number; paused: boolean; jam: number; me: number | null; targets: number[]; incoming: number[]; tracks: Map<number, Track> };
 
 export const NM = 1852;
 
-export const newPicture = (): Picture => ({ mission: 0, time: 0, jam: 0, me: null, targets: [], incoming: [], tracks: new Map() });
+export const newPicture = (): Picture => ({ mission: 0, time: 0, paused: false, jam: 0, me: null, targets: [], incoming: [], tracks: new Map() });
 
 export const isAir = (u: { kind: Kind }) => u.kind === 'air' || u.kind === 'heli';
 
@@ -45,7 +45,7 @@ export function step(picture: Picture, snap: Snapshot): Picture {
     const gone = track.removedAt !== undefined && snap.time - track.removedAt > (track.kind === 'missile' ? 5 : 30);
     if (gone || (track.lost && flies && track.age > 60)) tracks.delete(track.id);
   }
-  return { mission: snap.mission, time: snap.time, jam: snap.jam, me: snap.me, targets: snap.targets, incoming: snap.incoming, tracks };
+  return { mission: snap.mission, time: snap.time, paused: snap.paused ?? false, jam: snap.jam, me: snap.me, targets: snap.targets, incoming: snap.incoming, tracks };
 }
 
 function move(track: Track, old: Track | undefined, time: number) {

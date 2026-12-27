@@ -136,6 +136,8 @@ public class Plugin : BaseUnityPlugin
         {
             ["mission"] = mission,
             ["time"] = Math.Round(Time.timeSinceLevelLoad, 2),
+            // How the game pauses, alone or for a whole server: its TimeScaleManager sets this to 0.
+            ["paused"] = Time.timeScale == 0f,
             ["jam"] = hud != null ? Math.Round(hud.jamAccumulation, 2) : 0,
             ["me"] = me,
             ["targets"] = targets,

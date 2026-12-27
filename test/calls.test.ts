@@ -104,6 +104,10 @@ test('a call that is switched off is not made, and does not hide another', () =>
   assert.match(calls[1].join(), /pop up group/);
 });
 
+test('the voice can be tried at any time, jammed or not', () => {
+  assert.equal(at(snap(0, [], { jam: 1 }), { kind: 'test', ids: [] }), 'Viper one one, Magic, radio check, how do you read?');
+});
+
 test('jammed, no position is told', () => {
   assert.deepEqual(fly([snap(0, []), snap(1, [foe({ z: 10 * NM })], { jam: 1 })])[1], []);
 });

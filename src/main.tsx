@@ -138,7 +138,7 @@ function App() {
   const jammed = picture.jam > 0;
   const count = (side: Track['side']) => [...picture.tracks.values()].filter((t) => t.side === side && !t.lost).length;
   const incoming = picture.incoming.map((id) => picture.tracks.get(id)).filter((t): t is Track => !!t);
-  const connection = replay ? `Replaying ${replay.name}` : !token ? 'Not connected' : up ? 'Connected' : 'Waiting for the game';
+  const connection = replay ? `Replaying ${replay.name}` : !token ? 'Not connected' : up ? (picture.paused ? 'Game paused' : 'Connected') : 'Waiting for the game';
 
   return (
     <div class="shell">

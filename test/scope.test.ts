@@ -11,6 +11,11 @@ test('braa gives true bearing and nautical miles', () => {
   assert.deepEqual(braa({ x: 0, z: 0 }, { x: 0, z: -2 * NM }), { bearing: 180, miles: 2 });
 });
 
+test('a paused game is passed on; a recording without the field is not paused', () => {
+  assert.equal(step(newPicture(), snap(1, [], { paused: true })).paused, true);
+  assert.equal(step(newPicture(), snap(1, [])).paused, false);
+});
+
 test('aspect is read from the target towards you', () => {
   // target north of you, so the bearing from it to you is 180
   const [you, target] = [{ x: 0, z: 0 }, { x: 0, z: NM }];

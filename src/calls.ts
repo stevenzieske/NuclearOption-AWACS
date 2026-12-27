@@ -2,7 +2,7 @@
 // Brevity wording after ATP 1-02.1; distances are always nautical miles and feet, as on the radio.
 import { aspect, bearing, braa, groups, isAir, type Picture, type Point, type Track } from './scope.ts';
 
-export type Kind = 'missile' | 'threat' | 'merged' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded';
+export type Kind = 'missile' | 'threat' | 'merged' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'test';
 export type Call = { kind: Kind; ids: number[] };
 /** bullseye null: every position is bra from you. off: calls not to make. every: the picture again after minutes ± spread. */
 export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number } };
@@ -10,7 +10,7 @@ export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kin
 export type Memory = { mission: number; time: number; started: boolean; pictured: number; roll: number; known: Set<number>; threats: Set<number>; merged: Set<number>; missiles: Set<number> };
 
 /** Lower goes first; the first two also cut off what is being said. */
-export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, bogey: 3, declare: 3, picture: 4, new: 5, faded: 6 };
+export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, bogey: 3, declare: 3, picture: 4, new: 5, faded: 6, test: 3 };
 
 const THREAT = 15;
 const POPUP = 20;
@@ -64,6 +64,7 @@ const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 export function say(call: Call, picture: Picture, setup: Setup): string | null {
   const me = meOf(picture);
   const open = `${setup.you}, ${setup.us},`;
+  if (call.kind === 'test') return `${open} radio check, how do you read?`;
   if (call.kind === 'missile') {
     const t = picture.tracks.get(call.ids[0]);
     if (!me || !picture.incoming.includes(call.ids[0])) return null;

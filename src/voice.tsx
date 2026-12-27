@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { newMemory, say, watch, type Kind, type Setup } from './calls.ts';
+import { newMemory, say, watch, type Call, type Kind, type Setup } from './calls.ts';
 import { LEVELS, SOUNDS, transmit, type Levels } from './radio.ts';
 import type { Picture } from './scope.ts';
 import { speaker } from './speaker.ts';
@@ -42,9 +42,10 @@ export function Voice({ picture, feed, bullseye, token }: { picture: Picture; fe
   const now = useRef({ picture, setup, voice, token, levels, urgency });
   now.current = { picture, setup, voice, token, levels, urgency };
 
-  const queue = useRef<ReturnType<typeof speaker> | null>(null);
-  queue.current ??= speaker(async (call, signal) => {
-    if (!audio.current) return;
+  // Speaks a queue's calls into one audio output: the radio's, or the one for trying the voice.
+  const into = (output: { current: AudioContext | null }) => async (call: Call, signal: AbortSignal) => {
+    const context = output.current;
+    if (!context) return;
     try {
       let text: string, buffer: AudioBuffer, levels: Levels;
       for (;;) {
@@ -58,10 +59,10 @@ export function Voice({ picture, feed, bullseye, token }: { picture: Picture; fe
         // Text/plain, so the browser asks without a preflight.
         const reply = await fetch(`http://127.0.0.1:${PORT}/${token}`, { method: 'POST', body: JSON.stringify({ text: words, voice, kind: urgency ? call.kind : 'picture' }), signal });
         if (!reply.ok) throw new Error(String(reply.status));
-        buffer = await audio.current.decodeAudioData(await reply.arrayBuffer());
+        buffer = await context.decodeAudioData(await reply.arrayBuffer());
         if (signal.aborted) return;
         // Jammed while the voice was being made: the words may tell what the scope no longer does, so make them again.
-        if (picture.jam > 0 || now.current.picture.jam === 0 || call.kind === 'declare') {
+        if (picture.jam > 0 || now.current.picture.jam === 0 || call.kind === 'declare' || call.kind === 'test') {
           text = words;
           levels = now.current.levels;
           break;
@@ -71,11 +72,27 @@ export function Voice({ picture, feed, bullseye, token }: { picture: Picture; fe
       setSaid(text);
       const other = last.current;
       last.current = buffer;
-      await transmit(audio.current, buffer, other, levels, signal);
+      await transmit(context, buffer, other, levels, signal);
     } catch {
       if (!signal.aborted) setProblem('No voice: is the voice service running?');
     }
-  });
+  };
+  const queue = useRef<ReturnType<typeof speaker> | null>(null);
+  queue.current ??= speaker(into(audio));
+  // A paused game holds the radio, and that is when the voice gets picked: the try-out then has its own output.
+  const spare = useRef<AudioContext | null>(null);
+  const trial = useRef<ReturnType<typeof speaker> | null>(null);
+  trial.current ??= speaker(into(spare));
+  const tryVoice = () => {
+    const call: Call = { kind: 'test', ids: [] };
+    setProblem('');
+    trial.current!.clear();
+    // While the radio is live it waits its turn there, so nothing talks over it.
+    if (on && !picture.paused) return queue.current!.add([call]);
+    spare.current ??= new AudioContext();
+    void spare.current.resume();
+    trial.current!.add([call]);
+  };
 
   // Another feed, or no mission, starts the story over.
   useEffect(() => {
@@ -88,9 +105,15 @@ export function Voice({ picture, feed, bullseye, token }: { picture: Picture; fe
   // Positions stop being told the moment the jamming starts.
   const jammed = picture.jam > 0;
   useEffect(() => {
-    if (jammed) queue.current!.cut((call) => call.kind !== 'declare' && call.kind !== 'missile');
+    if (jammed) queue.current!.cut((call) => !['declare', 'missile', 'test'].includes(call.kind));
   }, [jammed]);
-  useEffect(() => () => queue.current!.clear(), []);
+  useEffect(() => () => (queue.current!.clear(), trial.current!.clear()), []);
+
+  // A paused game holds the radio too: a call stops mid-word and carries on afterwards.
+  useEffect(() => {
+    if (!picture.paused) trial.current!.clear();
+    if (on) void (picture.paused ? audio.current?.suspend() : audio.current?.resume());
+  }, [picture.paused, on]);
 
   const toggle = () => {
     // Browsers only allow sound after a click, so the voice starts with one.
@@ -156,14 +179,24 @@ export function Voice({ picture, feed, bullseye, token }: { picture: Picture; fe
           </h2>
         </div>
         <div class="modal-body">
-          <label class="field">
-            <span class="field-label">Voice</span>
-            <select class="input" value={voice} onChange={(e) => setVoice(e.currentTarget.value)}>
-              {VOICES.map(([value, label]) => (
-                <option value={value}>{label}</option>
-              ))}
-            </select>
-          </label>
+          <div class="field">
+            <label class="field-label" for="voice-pick">
+              Voice
+            </label>
+            <div class="pick">
+              <select id="voice-pick" class="input" value={voice} onChange={(e) => setVoice(e.currentTarget.value)}>
+                {VOICES.map(([value, label]) => (
+                  <option value={value}>{label}</option>
+                ))}
+              </select>
+              <button class="btn btn-outline" disabled={!token} onClick={tryVoice}>
+                Play
+              </button>
+            </div>
+            <span class="field-hint" aria-live="polite">
+              {problem || (token ? 'Plays a radio check in this voice.' : 'Connect to the game to try the voices.')}
+            </span>
+          </div>
           {check('Sound more urgent on urgent calls', urgency, setUrgency)}
           <label class="field">
             <span class="field-label">Your callsign</span>
