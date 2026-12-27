@@ -1,6 +1,16 @@
-# Nuclear Option AWACS
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/wordmark-dark.svg" />
+    <img src="docs/brand/wordmark-light.svg" alt="AWACS" height="88" />
+  </picture>
+</p>
 
-A live AWACS scope for [Nuclear Option](https://store.steampowered.com/app/2168680/) on a second screen. It shows only what your in-game map shows. `PLAN.md` has the design; a spoken controller calls out what it shows.
+<p align="center"><strong>A radar scope and a talking air controller for Nuclear Option.</strong><br/>
+On your second screen, showing and calling only what your own in-game map shows.</p>
+
+---
+
+For [Nuclear Option](https://store.steampowered.com/app/2168680/); `PLAN.md` has the design.
 
 This is an unofficial community modification, not affiliated with or endorsed by Shockfront Studios.
 
