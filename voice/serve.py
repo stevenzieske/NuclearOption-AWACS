@@ -15,7 +15,8 @@ from bakeoff import delivery, shape, wav
 
 PORT = 42681
 VOICES = ("mary", "eve", "michael", "george")
-TOKEN_FILE = Path(os.environ.get("AWACS_TOKEN_FILE") or Path.home() / ".local/share/Steam/steamapps/common/Nuclear Option/BepInEx/config/NuclearOptionAwacs.token.txt")
+STEAM = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Steam" if os.name == "nt" else Path.home() / ".local/share/Steam"
+TOKEN_FILE = Path(os.environ.get("AWACS_TOKEN_FILE") or STEAM / "steamapps/common/Nuclear Option/BepInEx/config/NuclearOptionAwacs.token.txt")
 
 
 def play(sound):

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,7 +24,7 @@ function start(token: string) {
   return { service, out: String(out), file: join(dir, 'dist/token.js'), opened: join(dir, 'opened') };
 }
 
-test('the game starts, and the page gets a whole token only', () => {
+test('the game starts, and the page gets a whole token only', { skip: process.platform === 'win32' }, () => {
   const token = 'ab12'.repeat(12);
   const good = start(token);
   assert.match(good.out, /game/);
@@ -33,4 +33,28 @@ test('the game starts, and the page gets a whole token only', () => {
   assert.equal(readFileSync(good.file, 'utf8'), `window.AWACS_TOKEN = "${token}";\n`);
   assert.equal(existsSync(start('"; alert(1) //').file), false);
   assert.match(readFileSync(good.opened, 'utf8'), /firefox --new-tab .*dist\/index\.html/);
+});
+
+// The Windows script runs here with stand-ins too; Windows itself (explorer, taskkill) is not tested.
+test('the Windows start script does the same', { skip: process.platform === 'win32' }, () => {
+  const token = 'cd34'.repeat(12);
+  const dir = mkdtempSync(join(tmpdir(), 'awacs-win-'));
+  // A game in a folder of its own: the token is found next to the program Steam starts.
+  const game = join(dir, 'Nuclear Option');
+  for (const folder of ['dist', 'voice', 'bin', 'Nuclear Option/BepInEx/config']) mkdirSync(join(dir, folder), { recursive: true });
+  writeFileSync(join(dir, 'dist/index.html'), '');
+  writeFileSync(join(game, 'BepInEx/config/NuclearOptionAwacs.token.txt'), token);
+  const script = (path: string, body: string) => (writeFileSync(path, `#!/bin/sh\n${body}\n`), chmodSync(path, 0o755));
+  script(join(dir, 'bin/uv'), `echo "$$ $AWACS_TOKEN_FILE" > '${join(dir, 'service')}'\nexec sleep 30`);
+  script(join(dir, 'bin/explorer'), `echo "$1" > '${join(dir, 'opened')}'`);
+  script(join(game, 'NuclearOption.exe'), 'sleep 0.5; echo "game $1"; exit 3');
+  copyFileSync('start.mjs', join(dir, 'start.mjs'));
+  const run = spawnSync(process.execPath, [join(dir, 'start.mjs'), join(game, 'NuclearOption.exe'), '-x'], { encoding: 'utf8', timeout: 10000, env: { PATH: `${join(dir, 'bin')}:${process.env.PATH}`, AWACS_VOICE_PORT: '1' } });
+  assert.equal(run.status, 3);
+  assert.match(run.stdout, /game -x/);
+  assert.equal(readFileSync(join(dir, 'dist/token.js'), 'utf8'), `window.AWACS_TOKEN = "${token}";\n`);
+  assert.match(readFileSync(join(dir, 'opened'), 'utf8'), /dist\/index\.html/);
+  const [pid, file] = readFileSync(join(dir, 'service'), 'utf8').trim().split(/ (.*)/);
+  assert.equal(file, join(game, 'BepInEx/config/NuclearOptionAwacs.token.txt'));
+  assert.throws(() => process.kill(Number(pid), 0), 'the voice service survived the game');
 });

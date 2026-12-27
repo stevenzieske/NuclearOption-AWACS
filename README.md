@@ -10,7 +10,7 @@ On your second screen, showing and calling only what your own in-game map shows.
 
 ---
 
-For [Nuclear Option](https://store.steampowered.com/app/2168680/); `PLAN.md` has the design.
+For [Nuclear Option](https://store.steampowered.com/app/2168680/) on Linux and Windows. `PLAN.md` has the design.
 
 This is an unofficial community modification, not affiliated with or endorsed by Shockfront Studios.
 
@@ -18,50 +18,87 @@ This is an unofficial community modification, not affiliated with or endorsed by
 
 *A demo flight, shown without the game's map behind it.*
 
-## Install the mod
+## Linux and Windows
 
-1. Unpack BepInEx 5 (Windows x64) into the game folder.
-2. On Linux, set the game's Steam launch option to `WINEDLLOVERRIDES="winhttp=n,b" %command%`.
-3. `dotnet build -c Release mod`
-4. Copy `mod/bin/Release/netstandard2.1/NuclearOptionAwacs.dll` to `<game>/BepInEx/plugins/`.
+Linux is where this is built and flown (CachyOS with KDE Plasma and Firefox, the game through Proton). **Windows is supported in the code but is not tested**: nobody has run it there yet.
 
-## Open the scope
+## Requirements
 
-1. `pnpm install && pnpm build`
-2. Open `dist/index.html` in a browser on the second screen.
-3. Start the game once, then paste the content of `<game>/BepInEx/config/NuclearOptionAwacs.token.txt` into the token field and press **Connect**.
+| Tool | For |
+|---|---|
+| [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) (the Windows x64 build, on Linux too) | loading the mod |
+| [.NET SDK](https://dotnet.microsoft.com/download) | building the mod |
+| [Node.js](https://nodejs.org) 26 or newer and [pnpm](https://pnpm.io/installation) | building the scope; on Windows also the start script |
+| [uv](https://docs.astral.sh/uv/) | the voice service |
+| [ffmpeg](https://ffmpeg.org/download.html), with `ffplay` | the controller's voice |
+| Firefox | the scope; other browsers are not tested |
 
-Click a track to hook it, drag to pan, scroll to zoom. **Record** saves the session to a `.jsonl` file that **Open recording** plays back without the game.
+On Windows, `uv`, `node`, `ffmpeg` and `ffplay` must be on the `PATH`.
 
-The mod listens on `127.0.0.1:42680` only, reads the game and sends it nothing. The browser keeps the token for every page opened from disk, so another local HTML file could read your scope's data. Errors are in `<game>/BepInEx/LogOutput.log`; a game update can break it.
+## Setup
 
-## Start it with the game
+`<game>` is the game folder. In Steam: right-click the game, **Manage → Browse local files**.
 
-One setup, then the scope, the token and the voice come with the game.
+### 1. Install BepInEx
 
-1. Build the page (`pnpm build`) and the voice service's environment (`cd voice && uv sync`).
-2. In Steam, right-click the game, then **Properties → General → Launch options**, and enter this, with the folder you cloned this repository into (it replaces the launch option from the mod's installation):
+Unpack BepInEx 5 into `<game>`, so that `winhttp.dll` lies next to `NuclearOption.exe`. The mod is built against it, so this comes first.
 
-   ```
-   WINEDLLOVERRIDES="winhttp=n,b" /path/to/NuclearOption-AWACS/start.sh %command%
-   ```
+### 2. Get the code, build and copy the mod
 
-3. Start the game. The scope opens in the browser; have the browser on the second screen. The very first game start creates the token, so the scope gets it by itself from the second start on.
-4. Let this one page play sound, so the voice needs no click. In Firefox: with the scope open, click the permissions icon left of the address, and set **Autoplay** to **Allow Audio and Video**. Your general autoplay setting can stay as it is. Press **Start voice** once; from then on it comes on by itself.
+```bash
+git clone https://github.com/stevenzieske/NuclearOption-AWACS.git
+cd NuclearOption-AWACS
+pnpm install
+pnpm build
+dotnet build -c Release mod
+cd voice
+uv sync
+```
 
-What `start.sh` does: it starts the voice service (and stops it when the game ends), writes the token to `dist/token.js`, and opens the scope. With Firefox as the default browser it opens a tab in the window you used last, and on KDE Plasma brings that window to the front. Drag the tab to a window on the second screen if you want it there. Any HTML file opened from this computer could load `dist/token.js`, so don't share the `dist` folder.
+The build looks for the game in Steam's default folder. For a game in another library add `-p:GameDir="<game>"` to the `dotnet build` line.
 
-The scope keeps trying until the game is there, so nothing needs reloading. While the game runs, closing the tab asks you to confirm (Firefox asks only if you have clicked in the scope once). If you closed it anyway, press **Ctrl+Shift+T** to bring it back, or open `dist/index.html` again: it connects by itself, and the voice comes back with sunrise. When you close or reload the scope while the controller is on station, the voice service itself says sunset (needs `ffplay`, part of `ffmpeg`). If you open a second scope, the newer one takes over the voice.
+Then copy `mod/bin/Release/netstandard2.1/NuclearOptionAwacs.dll` into `<game>/BepInEx/plugins/`. Create the folder if it is missing.
+
+### 3. Set the Steam launch option
+
+In Steam, right-click the game, then **Properties → General → Launch options**, and enter the line for your system, with the folder you cloned into.
+
+Linux:
+
+```text
+WINEDLLOVERRIDES="winhttp=n,b" /path/to/NuclearOption-AWACS/start.sh %command%
+```
+
+Windows:
+
+```text
+"C:\path\to\NuclearOption-AWACS\start.bat" %command%
+```
+
+`WINEDLLOVERRIDES` lets Proton load BepInEx; Windows does not need it.
+
+The start script runs the voice service for as long as the game runs, writes the token to `dist/token.js` and opens the scope in your browser. On Linux, with Firefox as the default browser, the scope is a new tab, and on KDE Plasma its window comes to the front. On Windows it opens in the default browser, and a console window stays open while the game runs.
+
+### 4. First start
+
+1. Start the game once. This creates the token.
+2. Close the game and start it again. The scope now connects by itself. The voice service downloads its model on its first run, which needs the internet once and takes a while.
+3. Put the browser on your second screen.
+4. Press **Start voice** on the scope.
+5. To skip that click from now on, let this one page play sound. In Firefox: click the permissions icon left of the address and set **Autoplay** to **Allow Audio and Video**. Your general autoplay setting can stay as it is.
+
+## Using the scope
+
+- Click a track to hook it, drag to pan, scroll to zoom.
+- **Record** saves the session to a `.jsonl` file that **Open recording** plays back without the game.
+- The scope keeps trying until the game is there, so nothing needs reloading.
+- While the game runs, closing the tab asks you to confirm (Firefox asks only if you have clicked in the scope once).
+- If you closed it anyway, press **Ctrl+Shift+T**, or open `dist/index.html` again. It connects by itself, and the voice comes back with sunrise.
+- If you open a second scope, the newer one takes over the voice.
 
 ## The controller's voice
 
-The scope speaks through a small service on this computer (Pocket TTS, on the CPU; needs `ffmpeg`). `start.sh` runs it with the game; without that, start it yourself:
-
-```bash
-cd voice && uv sync && uv run python serve.py
-```
-
-Then press **Start voice** on the scope. A call takes about a quarter of its length to start.
+The scope speaks through a small service on your computer (Pocket TTS, on the CPU). A call takes about a quarter of its length to start.
 
 ### What you hear
 
@@ -102,11 +139,28 @@ You report these yourself, and the controller answers:
 
 **Settings** on the scope picks the voice (with **Play** to try it), volume, background sounds, callsigns, urgent delivery, how often the picture is repeated and the bingo fuel. Every type of call can be switched off.
 
+## Without the start script
+
+On Linux the launch option is then `WINEDLLOVERRIDES="winhttp=n,b" %command%`; on Windows it stays empty.
+
+1. Run `uv run python serve.py` in the `voice` folder. It needs the token, so start the game with the mod once before.
+2. Open `dist/index.html`.
+3. Paste the content of `<game>/BepInEx/config/NuclearOptionAwacs.token.txt` into the token field and press **Connect**.
+
+For a game in another Steam library, set `AWACS_TOKEN_FILE` to the path of that token file. The Linux start script and the voice service look in Steam's default folder; the Windows script finds the game by itself.
+
+## Good to know
+
+- The mod listens on `127.0.0.1:42680`, the voice service on `127.0.0.1:42681`. Both serve only your computer, and the mod only reads from the game.
+- The browser keeps the token for every page opened from disk, and any HTML file on this computer could load `dist/token.js`. Don't share the `dist` folder.
+- After `git pull`, run `pnpm build` and `dotnet build -c Release mod` again and copy the mod once more.
+- Errors are in `<game>/BepInEx/LogOutput.log`. A game update can break the mod.
+
 ## Develop
 
 ```bash
 pnpm typecheck
-pnpm test
+pnpm test                              # the start script tests are skipped on Windows
 pnpm build
 dotnet run --project test/mod-server   # the mod's server, without the game
 python3 voice/serve.py --check         # the voice server, without the model
@@ -125,7 +179,7 @@ Then open `voice/out/listen.html`. Threat and missile calls are delivered urgent
 
 ## Uninstall
 
-Delete `BepInEx/`, `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version` and `changelog.txt` from the game folder and remove the launch option.
+Delete `<game>/BepInEx/plugins/NuclearOptionAwacs.dll` and remove the launch option. To remove BepInEx too, if no other mod uses it, delete `BepInEx/`, `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version` and `changelog.txt` from the game folder.
 
 ## License
 

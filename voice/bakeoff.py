@@ -78,7 +78,7 @@ def saved():
     file = HERE / "out" / "listen.html"
     if not file.exists():
         return {"calls": [], "voices": []}
-    return json.loads(re.search(r"const data = (\{.*\});\n", file.read_text()).group(1))
+    return json.loads(re.search(r"const data = (\{.*\});\n", file.read_text(encoding="utf-8")).group(1))
 
 
 def read_calls(text):
@@ -97,7 +97,7 @@ def wav(samples, rate):
 
 def page(calls, voices):
     data = json.dumps({"calls": calls, "voices": voices}).replace("<", "\\u003c")
-    return (HERE / "page.html").read_text().replace("/*DATA*/null", data)
+    return (HERE / "page.html").read_text(encoding="utf-8").replace("/*DATA*/null", data)
 
 
 def kokoro(names, calls):
@@ -181,7 +181,7 @@ def speak(calls, engines):
 
 
 def check():
-    calls = read_calls((HERE / "calls.txt").read_text())
+    calls = read_calls((HERE / "calls.txt").read_text(encoding="utf-8"))
     assert len(calls) == 15 and all(c["kind"] and c["text"] for c in calls), "calls.txt"
     tone = [0.3 * math.sin(2 * math.pi * 440 * i / 8000) for i in range(4000)] + [2.0, -2.0]
     with wave.open(io.BytesIO(base64.b64decode(wav(tone, 8000)))) as file:
@@ -202,7 +202,7 @@ if __name__ == "__main__":
     if testing:
         html = check()
     else:
-        calls = read_calls((HERE / "calls.txt").read_text())
+        calls = read_calls((HERE / "calls.txt").read_text(encoding="utf-8"))
         old = saved()
         if "--page" in sys.argv:
             # The clips belong to the calls they were made from, so those stay.
@@ -216,5 +216,5 @@ if __name__ == "__main__":
             html = page(calls, merge(keep, speak(calls, engines)))
     out = HERE / "out"
     out.mkdir(exist_ok=True)
-    (out / ("check.html" if testing else "listen.html")).write_text(html)
+    (out / ("check.html" if testing else "listen.html")).write_text(html, encoding="utf-8")
     print("wrote", out / ("check.html" if testing else "listen.html"))
