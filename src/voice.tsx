@@ -101,6 +101,7 @@ export function Voice({ picture, feed, bullseye, token }: { picture: Picture; fe
     setProblem('');
     setOn(!on);
   };
+  // Typed fields take defaultValue: a bound value is written back on every update from the game, over what you type.
   const range = (key: keyof Levels, label: string) => (
     <label class="field">
       <span class="field-label">
@@ -118,11 +119,13 @@ export function Voice({ picture, feed, bullseye, token }: { picture: Picture; fe
         min={min}
         max="60"
         step="0.5"
-        value={every[key]}
+        defaultValue={every[key]}
         disabled={off.includes('picture')}
         onChange={(e) => {
           const value = e.currentTarget.valueAsNumber;
-          setEvery({ ...every, [key]: Number.isFinite(value) ? Math.min(60, Math.max(min, value)) : every[key] });
+          const kept = Number.isFinite(value) ? Math.min(60, Math.max(min, value)) : every[key];
+          e.currentTarget.value = String(kept);
+          setEvery({ ...every, [key]: kept });
         }}
       />
     </label>
@@ -164,11 +167,11 @@ export function Voice({ picture, feed, bullseye, token }: { picture: Picture; fe
           {check('Sound more urgent on urgent calls', urgency, setUrgency)}
           <label class="field">
             <span class="field-label">Your callsign</span>
-            <input class="input" value={you} maxLength={30} onChange={(e) => setYou(e.currentTarget.value.trim() || 'Viper one one')} />
+            <input class="input" defaultValue={you} maxLength={30} onChange={(e) => setYou((e.currentTarget.value = e.currentTarget.value.trim() || 'Viper one one'))} />
           </label>
           <label class="field">
             <span class="field-label">AWACS callsign</span>
-            <input class="input" value={us} maxLength={30} onChange={(e) => setUs(e.currentTarget.value.trim() || 'Magic')} />
+            <input class="input" defaultValue={us} maxLength={30} onChange={(e) => setUs((e.currentTarget.value = e.currentTarget.value.trim() || 'Magic'))} />
           </label>
 
           <h3 class="panel-title">Calls</h3>
