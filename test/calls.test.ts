@@ -62,6 +62,25 @@ test('an aircraft that is gone from the stream fades too, and a threat that left
   assert.equal(at(snap(0, [foe()]), { kind: 'threat', ids: [2] }), null);
 });
 
+test('a hostile that faded and comes back is called again', () => {
+  const near = [foe({ z: 10 * NM })];
+  const calls = fly([snap(0, []), snap(1, near), snap(20, []), snap(60, []), snap(100, near)]);
+  assert.match(calls[1].join(), /Threat/);
+  assert.match(calls[4].join(), /Threat/);
+});
+
+test('a restarted game or replayed recording starts over', () => {
+  const calls = fly([snap(100, [foe()]), snap(1, [foe()])]);
+  assert.match(calls[1].join(), /picture, one group/);
+});
+
+test('jamming delays the opening picture and repeats the warning afterwards', () => {
+  const near = [foe({ z: 10 * NM })];
+  const jam = { jam: 1 };
+  assert.match(fly([snap(0, near, jam), snap(1, near)])[1].join(), /picture, one group/);
+  assert.match(fly([snap(0, []), snap(1, near), snap(2, near, jam), snap(3, near)])[3].join(), /Threat/);
+});
+
 test('jammed, no position is told', () => {
   assert.deepEqual(fly([snap(0, []), snap(1, [foe({ z: 10 * NM })], { jam: 1 })])[1], []);
 });

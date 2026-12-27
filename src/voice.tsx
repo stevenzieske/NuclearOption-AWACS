@@ -14,7 +14,8 @@ const VOICES = [
 ];
 
 /** The controller: its settings, the request buttons, and the calls it makes on its own. */
-export function Voice({ picture, bullseye, hooked, token }: { picture: Picture; bullseye: Setup['bullseye']; hooked: number | null; token: string }) {
+/** feed changes when the scope is cleared for another source: a recording, or live again. */
+export function Voice({ picture, feed, bullseye, hooked, token }: { picture: Picture; feed: number; bullseye: Setup['bullseye']; hooked: number | null; token: string }) {
   const [on, setOn] = useState(false);
   const [voice, setVoice] = useStored('awacs.voice', 'mary');
   const [you, setYou] = useStored('awacs.you', 'Viper one one');
@@ -31,14 +32,25 @@ export function Voice({ picture, bullseye, hooked, token }: { picture: Picture; 
 
   const queue = useRef<ReturnType<typeof speaker> | null>(null);
   queue.current ??= speaker(async (call, signal) => {
-    const { picture, setup, voice, token, levels } = now.current;
-    const text = say(call, picture, setup);
-    if (!text || !audio.current) return;
+    if (!audio.current) return;
     try {
-      // Text/plain, so the browser asks without a preflight.
-      const reply = await fetch(`http://127.0.0.1:${PORT}/${token}`, { method: 'POST', body: JSON.stringify({ text, voice, kind: call.kind }), signal });
-      if (!reply.ok) throw new Error(String(reply.status));
-      const buffer = await audio.current.decodeAudioData(await reply.arrayBuffer());
+      let text: string, buffer: AudioBuffer, levels: Levels;
+      for (;;) {
+        const { picture, setup, voice, token } = now.current;
+        const words = say(call, picture, setup);
+        if (!words) return;
+        // Text/plain, so the browser asks without a preflight.
+        const reply = await fetch(`http://127.0.0.1:${PORT}/${token}`, { method: 'POST', body: JSON.stringify({ text: words, voice, kind: call.kind }), signal });
+        if (!reply.ok) throw new Error(String(reply.status));
+        buffer = await audio.current.decodeAudioData(await reply.arrayBuffer());
+        if (signal.aborted) return;
+        // Jammed while the voice was being made: the words may tell what the scope no longer does, so make them again.
+        if (picture.jam > 0 || now.current.picture.jam === 0 || call.kind === 'declare') {
+          text = words;
+          levels = now.current.levels;
+          break;
+        }
+      }
       setProblem('');
       setSaid(text);
       const other = last.current;
@@ -49,13 +61,19 @@ export function Voice({ picture, bullseye, hooked, token }: { picture: Picture; 
     }
   });
 
-  // A new or gone mission starts the story over.
+  // Another feed, or no mission, starts the story over.
   useEffect(() => {
-    if (!picture.mission) {
-      memory.current = newMemory();
-      queue.current!.clear();
-    } else if (on) queue.current!.add(watch(memory.current, picture, { you, us, bullseye }));
+    memory.current = newMemory();
+    queue.current!.clear();
+  }, [feed, picture.mission]);
+  useEffect(() => {
+    if (on && picture.mission) queue.current!.add(watch(memory.current, picture, { you, us, bullseye }));
   }, [picture, on]);
+  // Positions stop being told the moment the jamming starts.
+  const jammed = picture.jam > 0;
+  useEffect(() => {
+    if (jammed) queue.current!.cut((call) => call.kind !== 'declare' && call.kind !== 'missile');
+  }, [jammed]);
   useEffect(() => () => queue.current!.clear(), []);
 
   const toggle = () => {

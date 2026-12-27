@@ -19,6 +19,9 @@ test('one at a time, most urgent first; a threat cuts in', async () => {
   assert.deepEqual(log, ['new']);
   s.add([call('threat')]);
   assert.deepEqual(log, ['new', 'cut new', 'threat']);
-  for (let i = 0; i < 3; i++) done(), await tick();
-  assert.deepEqual(log, ['new', 'cut new', 'threat', 'merged', 'faded']);
+  for (let i = 0; i < 4; i++) done(), await tick();
+  assert.deepEqual(log, ['new', 'cut new', 'threat', 'merged', 'new', 'faded']);
+  s.add([call('picture')]);
+  s.cut((c) => c.kind === 'picture');
+  assert.deepEqual(log.slice(-2), ['picture', 'cut picture']);
 });

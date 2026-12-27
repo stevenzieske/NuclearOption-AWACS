@@ -31,7 +31,19 @@ export function speaker(speak: (call: Call, signal: AbortSignal) => Promise<void
         if (!queue.some((q) => q.kind === call.kind && q.ids.join() === call.ids.join())) queue.push(call);
       }
       queue.sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind]);
-      if (current && queue.length && PRIORITY[queue[0].kind] <= PRIORITY.threat && PRIORITY[queue[0].kind] < PRIORITY[current.call.kind]) stop();
+      if (current && queue.length && PRIORITY[queue[0].kind] <= PRIORITY.threat && PRIORITY[queue[0].kind] < PRIORITY[current.call.kind]) {
+        // What was cut off is said afterwards; it is dropped then if no longer true.
+        const cut = current.call;
+        stop();
+        queue.push(cut);
+        queue.sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind]);
+      }
+      next();
+    },
+    /** Cuts off the call being spoken if it matches, without saying it again. */
+    cut(which: (call: Call) => boolean) {
+      if (!current || !which(current.call)) return;
+      stop();
       next();
     },
     clear() {

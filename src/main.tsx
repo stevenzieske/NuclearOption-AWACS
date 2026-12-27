@@ -36,6 +36,7 @@ function App() {
   const [mission, setMission] = useState(false);
   const [up, setUp] = useState(false);
   const [hooked, setHooked] = useState<number | null>(null);
+  const [feed, setFeed] = useState(0);
   const [setting, setSetting] = useState(false);
   const [recording, setRecording] = useState(false);
   const [replay, setReplay] = useState<{ name: string; events: Event[]; next: number; playing: boolean } | null>(null);
@@ -61,6 +62,7 @@ function App() {
     setPicture((before) => step(before, snap));
   };
   const clear = () => {
+    setFeed((n) => n + 1);
     setPicture(newPicture());
     setMap(null);
     setMission(false);
@@ -235,7 +237,7 @@ function App() {
             <h2 class="panel-title">Hooked track</h2>
             {track ? <Readout track={track} me={me} eye={eye} metric={metric} jammed={jammed} /> : <p class="field-hint">Click a track on the scope or in the list.</p>}
           </section>
-          <Voice picture={picture} bullseye={eye} hooked={hooked} token={token} />
+          <Voice picture={picture} feed={feed} bullseye={eye} hooked={hooked} token={token} />
           <section class="card">
             <h2 class="panel-title">Display</h2>
             <div class="checks">

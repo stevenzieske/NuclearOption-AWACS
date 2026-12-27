@@ -5,7 +5,7 @@ python3 serve.py --check                  needs nothing: tests the server with a
 
 POST /<token> with JSON {"text", "voice", "kind"} answers with a WAV.
 """
-import base64, hmac, json, math, os, sys, threading, urllib.request
+import base64, hmac, json, math, os, select, socket, sys, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -46,8 +46,25 @@ def handler(token, speak, port):
                 return self.answer(400)
             if voice not in VOICES or not 0 < len(text) <= 600:
                 return self.answer(400)
-            with lock:
-                sound = speak(text, voice, kind)
+            # The scope hangs up when something more urgent comes: stop then, so that call is not kept waiting.
+            stop, done = threading.Event(), threading.Event()
+
+            def watch():
+                while not done.wait(0.05):
+                    if select.select([self.connection], [], [], 0)[0] and not self.connection.recv(1, socket.MSG_PEEK):
+                        return stop.set()
+
+            watcher = threading.Thread(target=watch, daemon=True)
+            watcher.start()
+            try:
+                with lock:
+                    sound = None if stop.is_set() else speak(text, voice, kind, stop)
+            finally:
+                done.set()
+                watcher.join()
+            if stop.is_set():
+                self.close_connection = True
+                return
             self.answer(200, sound, "audio/wav")
 
         def log_message(self, *args):  # the path holds the token
@@ -63,11 +80,11 @@ def pocket():
     states = {name: model.get_state_for_audio_prompt(name) for name in VOICES}
     count = [0]
 
-    def speak(text, voice, kind):
+    def speak(text, voice, kind, stop=None):
         count[0] += 1
         _, tempo, pitch, _ = delivery(count[0], kind)
         # shortcut: the whole call is made before it is sent (about a sixth of its length); stream it if that delay is felt.
-        samples = [s for chunk in model.generate_audio_stream(states[voice], text) for s in chunk.tolist()]
+        samples = [s for chunk in model.generate_audio_stream(states[voice], text, stop=stop) for s in chunk.tolist()]
         return base64.b64decode(wav(shape(samples, model.sample_rate, tempo, pitch), model.sample_rate))
 
     speak("Magic, radio check.", "mary", "picture")
@@ -82,7 +99,14 @@ def serve(token, speak, port=PORT):
 
 def check():
     tone = base64.b64decode(wav([0.2 * math.sin(i / 5) for i in range(800)], 8000))
-    server = serve("secret", lambda text, voice, kind: tone, 0)
+    stopped = threading.Event()
+
+    def speak(text, voice, kind, stop):
+        if text == "long" and stop.wait(5):
+            stopped.set()
+        return tone
+
+    server = serve("secret", speak, 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}/"
 
@@ -101,6 +125,13 @@ def check():
     assert post(body={"text": "Hi", "voice": "someone", "kind": "x"})[0] == 400
     assert post(body={"text": "x" * 700, "voice": "eve", "kind": "x"})[0] == 400
     assert post(body=[1])[0] == 400
+    # A caller that hangs up stops its sentence, and the next one does not wait for it.
+    body = json.dumps({"text": "long", "voice": "eve", "kind": "new"})
+    with socket.create_connection(("127.0.0.1", server.server_port)) as line:
+        line.sendall(f"POST /secret HTTP/1.1\r\nHost: 127.0.0.1:{server.server_port}\r\nOrigin: null\r\nContent-Length: {len(body)}\r\n\r\n{body}".encode())
+        time.sleep(0.2)
+    start = time.perf_counter()
+    assert post() == (200, tone) and stopped.is_set() and time.perf_counter() - start < 2
     server.shutdown()
     print("ok: the voice server answers the scope and nobody else")
 
@@ -112,6 +143,9 @@ if __name__ == "__main__":
         os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
         if not TOKEN_FILE.is_file():
             sys.exit(f"no token at {TOKEN_FILE}: start the game with the mod once, or set AWACS_TOKEN_FILE")
-        server = serve(TOKEN_FILE.read_text().strip(), pocket())
+        token = TOKEN_FILE.read_text().strip()
+        if len(token) != 48:  # as the mod writes it; an empty file must not open the server
+            sys.exit(f"{TOKEN_FILE} does not hold a token: delete it and start the game once")
+        server = serve(token, pocket())
         print(f"voice ready on 127.0.0.1:{PORT}", flush=True)
         server.serve_forever()

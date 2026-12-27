@@ -6,7 +6,8 @@ export type Kind = 'missile' | 'threat' | 'merged' | 'bogey' | 'declare' | 'pict
 export type Call = { kind: Kind; ids: number[] };
 /** bullseye null: every position is bra from you. */
 export type Setup = { you: string; us: string; bullseye: Point | null };
-export type Memory = { mission: number; known: Set<number>; threats: Set<number>; merged: Set<number>; faded: Set<number>; missiles: Set<number> };
+/** started: the opening picture was called. */
+export type Memory = { mission: number; time: number; started: boolean; known: Set<number>; threats: Set<number>; merged: Set<number>; missiles: Set<number> };
 
 /** Lower goes first; the first two also cut off what is being said. */
 export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, bogey: 3, declare: 3, picture: 4, new: 5, faded: 6 };
@@ -15,7 +16,7 @@ const THREAT = 15;
 const POPUP = 20;
 const MERGE = 3;
 
-export const newMemory = (mission = 0): Memory => ({ mission, known: new Set(), threats: new Set(), merged: new Set(), faded: new Set(), missiles: new Set() });
+export const newMemory = (mission = 0): Memory => ({ mission, time: 0, started: false, known: new Set(), threats: new Set(), merged: new Set(), missiles: new Set() });
 
 const DIGITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'niner'];
 const SMALL = [...DIGITS.slice(0, 9), 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
@@ -101,17 +102,24 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
 /** The calls the latest picture gives reason for. Each reason is reported once. */
 export function watch(memory: Memory, picture: Picture, setup: Setup): Call[] {
   if (!picture.mission) return [];
-  const first = memory.mission !== picture.mission;
-  if (first) Object.assign(memory, newMemory(picture.mission));
+  // Another mission, or time running backwards: the game was restarted or a recording plays again.
+  if (memory.mission !== picture.mission || picture.time < memory.time) Object.assign(memory, newMemory(picture.mission));
+  memory.time = picture.time;
   const me = meOf(picture);
   const calls: Call[] = [];
   for (const id of picture.incoming) {
     if (!memory.missiles.has(id)) calls.push({ kind: 'missile', ids: [id] });
     memory.missiles.add(id);
   }
+  // Jammed positions are not to be trusted: wait with everything else, and warn again of what is still close afterwards.
+  if (picture.jam > 0) {
+    memory.threats.clear();
+    memory.merged.clear();
+    return calls;
+  }
+  const first = !memory.started;
+  memory.started = true;
   if (first) calls.push({ kind: 'picture', ids: [] });
-  // Jammed positions are not to be trusted: wait with everything else.
-  if (picture.jam > 0) return calls;
 
   for (const group of clusters(picture, setup)) {
     const ids = group.map((t) => t.id);
@@ -129,12 +137,14 @@ export function watch(memory: Memory, picture: Picture, setup: Setup): Call[] {
     if (range > MERGE + 2) ids.forEach((id) => memory.merged.delete(id));
     if (range > THREAT + 5) ids.forEach((id) => memory.threats.delete(id));
     if (isNew && !urgent) calls.push({ kind: 'new', ids });
-    ids.forEach((id) => (memory.known.add(id), memory.faded.delete(id)));
+    ids.forEach((id) => memory.known.add(id));
   }
 
   // Lost for a while, not only out of sight for a moment.
-  const gone = [...picture.tracks.values()].filter((t) => memory.known.has(t.id) && !memory.faded.has(t.id) && t.lost && (t.age > 15 || (t.removedAt !== undefined && picture.time - t.removedAt > 10)));
+  const gone = [...picture.tracks.values()].filter((t) => memory.known.has(t.id) && t.lost && (t.age > 15 || (t.removedAt !== undefined && picture.time - t.removedAt > 10)));
   for (const group of groups(gone.map((t) => ({ ...t, seen: true })), 1)) calls.push({ kind: 'faded', ids: group.map((t) => t.id) });
-  gone.forEach((t) => memory.faded.add(t.id));
+  // Forgotten, so it is called afresh should it come back; so is whatever left the scope altogether.
+  for (const id of memory.known) if (!picture.tracks.has(id)) memory.known.delete(id), memory.threats.delete(id), memory.merged.delete(id);
+  gone.forEach((t) => (memory.known.delete(t.id), memory.threats.delete(t.id), memory.merged.delete(t.id)));
   return calls.sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind]);
 }
