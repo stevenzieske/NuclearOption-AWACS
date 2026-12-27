@@ -30,6 +30,16 @@ pnpm build
 dotnet run --project test/mod-server   # the mod's server, without the game
 ```
 
+## Voice test
+
+Picks the controller's voices by ear. `uv sync` and the models are about 1 GB of downloads; it runs on the CPU.
+
+```bash
+cd voice && uv sync && uv run python bakeoff.py
+```
+
+Then open `voice/out/listen.html`. `python3 voice/bakeoff.py --check` checks the harness without any download.
+
 ## Uninstall
 
 Delete `BepInEx/`, `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version` and `changelog.txt` from the game folder and remove the launch option.

@@ -1,0 +1,16 @@
+# kind | what the controller says, numbers written out the radio way; "bra" is BRAA as it is spoken
+picture | Viper one one, Magic, picture, two groups. North group, bullseye zero four zero, thirty five, twenty thousand, hostile. South group, bullseye one eight zero, twenty, five thousand, hostile.
+picture | Viper one one, Magic, picture clean.
+bogey | Viper one one, Magic, group bra two seven zero, fifteen, eight thousand, hot, hostile.
+bogey | Viper one one, Magic, group bra zero niner zero, four two, angels two five, flank east, hostile.
+declare | Viper one one, Magic, hostile.
+declare | Viper one one, Magic, friendly.
+threat | Viper one one, Magic, threat! Group bra three five zero, eight, three thousand, hot, hostile.
+threat | Viper one one, threat south, five miles, hot!
+new | Viper one one, Magic, new group, bullseye two two five, fifteen, one two thousand, hostile.
+new | Viper one one, Magic, pop up group, bra zero one zero, six, low, hostile.
+merged | Viper one one, merged.
+merged | Viper one one, Magic, merged, two contacts.
+faded | Magic, group faded, bullseye zero four zero, thirty.
+faded | Magic, south group faded.
+missile | Viper one one, missile, south east, break right!

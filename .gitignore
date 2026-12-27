@@ -6,3 +6,6 @@ obj/
 *.png
 node_modules/
 dist/
+voice/.venv/
+voice/models/
+voice/out/

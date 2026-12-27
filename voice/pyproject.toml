@@ -1,0 +1,14 @@
+[project]
+name = "awacs-voice-test"
+version = "0.1.0"
+requires-python = ">=3.14,<3.15"
+dependencies = ["kokoro-onnx==0.7.0", "pocket-tts==4.0.1", "torch==2.16.0"]
+
+# CPU build of torch: the game keeps the GPU, and it is a fraction of the size.
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

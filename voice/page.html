@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>AWACS voice test</title>
+<style>
+  body { font: 14px system-ui, sans-serif; background: #1b1b1d; color: #e3e3e3; margin: 24px; }
+  table { border-collapse: collapse; }
+  th, td { border: 1px solid #36383c; padding: 4px 8px; text-align: left; vertical-align: top; }
+  td:first-child { max-width: 34em; }
+  button { font: inherit; cursor: pointer; }
+  .bar { position: sticky; top: 0; background: #1b1b1d; padding: 8px 0; display: flex; gap: 16px; align-items: center; }
+</style>
+<div class="bar">
+  <label><input type="checkbox" id="radio" checked> Radio effect</label>
+  <button id="stop">Stop</button>
+  <span id="status">Click a voice to hear a call, or its name to hear all of them.</span>
+</div>
+<table id="table"></table>
+<script>
+  const data = /*DATA*/null;
+  const context = new AudioContext();
+  let playing = [], run = 0;
+
+  const bytes = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer;
+  // A short burst of noise, as a squelch opening and closing.
+  function squelch(at) {
+    const noise = context.createBuffer(1, context.sampleRate * 0.06, context.sampleRate);
+    noise.getChannelData(0).forEach((_, i, d) => (d[i] = (Math.random() * 2 - 1) * 0.15));
+    const source = new AudioBufferSourceNode(context, { buffer: noise });
+    source.connect(context.destination);
+    source.start(at);
+    playing.push(source);
+  }
+  async function play(base64) {
+    await context.resume();
+    const source = new AudioBufferSourceNode(context, { buffer: await context.decodeAudioData(bytes(base64)) });
+    const done = new Promise((resolve) => (source.onended = resolve));
+    playing.push(source);
+    const at = context.currentTime + 0.05;
+    if (!document.getElementById('radio').checked) {
+      source.connect(context.destination);
+      source.start(at);
+      return done;
+    }
+    // Radio: the voice band only, squeezed hard, between two squelch clicks.
+    const chain = [
+      new BiquadFilterNode(context, { type: 'highpass', frequency: 400, Q: 0.9 }),
+      new BiquadFilterNode(context, { type: 'lowpass', frequency: 2800, Q: 0.9 }),
+      new DynamicsCompressorNode(context, { threshold: -30, ratio: 12, attack: 0.003, release: 0.15 }),
+      new GainNode(context, { gain: 1.3 }),
+      context.destination,
+    ];
+    chain.reduce((from, to) => (from.connect(to), to), source);
+    squelch(at);
+    source.start(at + 0.08);
+    squelch(at + 0.1 + source.buffer.duration);
+    return done;
+  }
+  function stop() {
+    run++;
+    for (const source of playing) try { source.stop(); } catch {}
+    playing = [];
+  }
+  document.getElementById('stop').onclick = stop;
+
+  const table = document.getElementById('table');
+  const cell = (row, tag, content) => row.appendChild(Object.assign(document.createElement(tag), content));
+  const head = table.insertRow();
+  cell(head, 'th', { textContent: 'Call' });
+  data.voices.forEach((voice) => {
+    const button = cell(cell(head, 'th', {}), 'button', { textContent: voice.name });
+    cell(button.parentNode, 'div', { textContent: `first sound ${voice.first} s` });
+    button.onclick = async () => {
+      stop();
+      const mine = run;
+      for (const clip of voice.clips) {
+        if (mine !== run) return;
+        await play(clip);
+      }
+    };
+  });
+  data.calls.forEach((call, i) => {
+    const row = table.insertRow();
+    cell(row, 'td', { textContent: `${call.kind}: ${call.text}` });
+    data.voices.forEach((voice) => {
+      const button = cell(cell(row, 'td', {}), 'button', { textContent: '▶', ariaLabel: `${voice.name}, call ${i + 1}` });
+      button.onclick = () => (stop(), play(voice.clips[i]));
+    });
+  });
+</script>
+</html>
