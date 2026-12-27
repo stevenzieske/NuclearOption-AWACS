@@ -124,17 +124,6 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
     memory.current = newMemory();
     queue.current!.clear();
   }, [feed, picture.mission]);
-  // A closing page cannot play anything any more, so the voice service says the goodbye itself.
-  useEffect(() => {
-    const leave = () => {
-      const { setup, voice, token, levels } = now.current;
-      if (!station.current || setup.off?.includes('sunset')) return;
-      const text = say({ kind: 'sunset', ids: [] }, now.current.picture, setup);
-      navigator.sendBeacon(`http://127.0.0.1:${PORT}/${token}`, JSON.stringify({ text, voice, kind: 'sunset', play: true, volume: levels.volume }));
-    };
-    addEventListener('pagehide', leave);
-    return () => removeEventListener('pagehide', leave);
-  }, []);
   // One controller at a time: a scope opened later takes the radio, so two pages never talk over each other.
   const page = useRef(String(Math.random()));
   useEffect(() => {
@@ -144,6 +133,7 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
     const taken = (e: StorageEvent) => {
       if (e.key !== 'awacs.speaker' || e.newValue === page.current) return;
       station.current = false;
+      setOnStation(false);
       queue.current!.clear();
       setOn(false);
     };
@@ -152,9 +142,11 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
   }, []);
   // Sunrise when the controller comes on station, sunset when it leaves: the voice stopped, or the mission over.
   const station = useRef(false);
+  const [onStation, setOnStation] = useState(false);
   const flying = useRef(0);
   const announce = (kind: 'sunrise' | 'sunset') => {
     station.current = kind === 'sunrise';
+    setOnStation(station.current);
     queue.current!.add([{ kind, ids: [] }]);
   };
   useEffect(() => {
@@ -165,6 +157,23 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
       if (station.current) announce('sunset');
     } else if (!station.current) announce('sunrise');
   }, [on, picture.mission]);
+  // A closed tab can play nothing, so while on station the page holds a line to the voice service,
+  // which says sunset itself when the line drops. Leaving station on purpose releases it first.
+  useEffect(() => {
+    if (!onStation || !token || setup.off?.includes('sunset')) return;
+    const id = String(Math.random());
+    const url = `http://127.0.0.1:${PORT}/${token}`;
+    const line = new AbortController();
+    const text = say({ kind: 'sunset', ids: [] }, now.current.picture, setup);
+    const body = JSON.stringify({ text, voice, kind: 'sunset', watch: id, volume: levels.volume });
+    void retry(() => fetch(url, { method: 'POST', body, signal: line.signal }), line.signal)
+      .then((reply) => reply.text())
+      .catch(() => {});
+    return () =>
+      void fetch(url, { method: 'POST', body: JSON.stringify({ release: id }) })
+        .catch(() => {})
+        .finally(() => line.abort());
+  }, [onStation, token, voice, levels.volume, setup.us, setup.off?.includes('sunset')]);
   useEffect(() => {
     if (on && picture.mission) queue.current!.add(watch(memory.current, picture, setup));
   }, [picture, on]);

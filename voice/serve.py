@@ -4,7 +4,8 @@ uv run python serve.py                    from the voice folder; reads the token
 python3 serve.py --check                  needs nothing: tests the server with a tone in place of the model
 
 POST /<token> with JSON {"text", "voice", "kind"} answers with a WAV.
-With "play": true it answers at once and plays the sentence itself, for a page that is closing.
+With "watch": <id> it keeps the connection open and plays the sentence itself once the caller is gone
+(a closed tab can play nothing), unless {"release": <id>} came first.
 """
 import base64, hmac, json, math, os, select, socket, subprocess, sys, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -27,6 +28,7 @@ def play(sound, volume):
 def handler(token, speak, port, play=play):
     lock = threading.Lock()  # one sentence at a time through the model
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    watching = [None]  # the id of the one page whose leaving is announced
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 10  # a client that stops sending does not keep its thread
@@ -49,20 +51,18 @@ def handler(token, speak, port, play=play):
                 if not 0 < length <= 4000:
                     return self.answer(413)
                 ask = json.loads(self.rfile.read(length))
+                if "release" in ask:
+                    if watching[0] == str(ask["release"]):
+                        watching[0] = None
+                    return self.answer(204)
                 text, voice, kind = str(ask["text"]), str(ask["voice"]), str(ask["kind"])
-                aloud, volume = ask.get("play") is True, min(100, max(0, int(ask.get("volume", 80))))
+                page, volume = str(ask.get("watch", "")), min(100, max(0, int(ask.get("volume", 80))))
             except (ValueError, KeyError, TypeError):
                 return self.answer(400)
             if voice not in VOICES or not 0 < len(text) <= 600:
                 return self.answer(400)
-            if aloud:
-                # A closing page does not wait, and its hanging up must not stop the sentence.
-                self.answer(204)
-                self.wfile.flush()
-                print("goodbye asked for", flush=True)
-                with lock:
-                    sound = speak(text, voice, kind, threading.Event())
-                return play(sound, volume)
+            if page:
+                return self.watch(page, text, voice, kind, volume)
             # The scope hangs up when something more urgent comes: stop then, so that call is not kept waiting.
             stop, done = threading.Event(), threading.Event()
 
@@ -83,6 +83,27 @@ def handler(token, speak, port, play=play):
                 self.close_connection = True
                 return
             self.answer(200, sound, "audio/wav")
+
+        def watch(self, page, text, voice, kind, volume):
+            watching[0] = page
+            # No length, so the caller's request stays open until one side goes.
+            self.send_response(200)
+            self.send_header("Access-Control-Allow-Origin", "null")
+            self.end_headers()
+            self.close_connection = True
+            while watching[0] == page:
+                try:
+                    if select.select([self.connection], [], [], 0.2)[0] and not self.connection.recv(1, socket.MSG_PEEK):
+                        break
+                except OSError:
+                    break
+            if watching[0] != page:  # released, or a newer page took over
+                return
+            watching[0] = None
+            print("the scope is gone: saying goodbye", flush=True)
+            with lock:
+                sound = speak(text, voice, kind, threading.Event())
+            play(sound, volume)
 
         def log_message(self, *args):  # the path holds the token
             pass
@@ -143,9 +164,20 @@ def check():
     assert post(body={"text": "Hi", "voice": "someone", "kind": "x"})[0] == 400
     assert post(body={"text": "x" * 700, "voice": "eve", "kind": "x"})[0] == 400
     assert post(body=[1])[0] == 400
-    assert post(body={"text": "Bye", "voice": "eve", "kind": "new", "play": True, "volume": 500})[0] == 204
+    def watch(page):
+        body = json.dumps({"text": "Bye", "voice": "eve", "kind": "sunset", "watch": page, "volume": 500})
+        line = socket.create_connection(("127.0.0.1", server.server_port))
+        line.sendall(f"POST /secret HTTP/1.1\r\nHost: 127.0.0.1:{server.server_port}\r\nOrigin: null\r\nContent-Length: {len(body)}\r\n\r\n{body}".encode())
+        assert line.recv(100).startswith(b"HTTP/1.0 200")
+        return line
+
+    # Released first, then gone: silence. Gone without a word: the goodbye, once.
+    with watch("a"):
+        assert post(body={"release": "a"})[0] == 204
+    assert not heard.wait(0.6)
+    with watch("b"):
+        assert post(body={"release": "a"})[0] == 204 and not heard.wait(0.6)
     assert heard.wait(2) and played == [(tone, 100)]
-    assert post(path="wrong", body={"text": "Bye", "voice": "eve", "kind": "new", "play": True})[0] == 403
     # A caller that hangs up stops its sentence, and the next one does not wait for it.
     body = json.dumps({"text": "long", "voice": "eve", "kind": "new"})
     with socket.create_connection(("127.0.0.1", server.server_port)) as line:
