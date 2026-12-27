@@ -21,6 +21,16 @@ Click a track to hook it, drag to pan, scroll to zoom. **Record** saves the sess
 
 The mod listens on `127.0.0.1:42680` only, reads the game and sends it nothing. The browser keeps the token for every page opened from disk, so another local HTML file could read your scope's data. Errors are in `<game>/BepInEx/LogOutput.log`; a game update can break it.
 
+## Start it with the game
+
+In Steam, under the game's **Properties**, set the launch options to:
+
+```
+WINEDLLOVERRIDES="winhttp=n,b" /full/path/to/NuclearOption-AWACS/start.sh %command%
+```
+
+`start.sh` starts the voice service, opens the scope in your browser and writes the token to `dist/token.js`, so you don't type it. Any HTML file opened from this computer could load that file, so don't share the `dist` folder. It needs a built page (`pnpm build`). The very first game start creates the token, so it takes effect from the second. The voice still needs one click on **Start voice**: browsers play no sound before that.
+
 ## The controller's voice
 
 The scope speaks through a small service on this computer (Pocket TTS, on the CPU; needs `ffmpeg`).
@@ -29,7 +39,7 @@ The scope speaks through a small service on this computer (Pocket TTS, on the CP
 cd voice && uv sync && uv run python serve.py
 ```
 
-Then press **Start voice** on the scope. The controller calls the picture, new and pop-up groups, threats, merges, faded groups and missiles. Calls are queued and never talk over each other; a missile or threat cuts off a lesser one. **Settings** picks the voice (with **Play** to try it), volume, background sounds, callsigns, urgent delivery, which calls are made and how often the picture is repeated. It says only what the scope shows. While the game is paused the voice stops, and continues afterwards. With **Bullseye** unticked it says nothing until you are spawned. A call takes about a quarter of its length to start.
+Then press **Start voice** on the scope. The controller calls the picture, new and pop-up groups, threats, merges, faded groups and missiles; when you attack it acknowledges your weapons, calls a splash and warns of air defences, and can add a ground picture (off until ticked). Calls are queued and never talk over each other; a missile or threat cuts off a lesser one. **Settings** picks the voice (with **Play** to try it), volume, background sounds, callsigns, urgent delivery, which calls are made and how often the picture is repeated. It says only what the scope shows. While the game is paused the voice stops, and continues afterwards. With **Bullseye** unticked it says nothing until you are spawned. Spawning gets a radio check and taking off a check-in. A tower clears you to taxi, take off and land at your side's airbases and hands you over; it takes lowering the gear as the sign that you are coming home. Your side is spoken in a second voice, the tower in a third; each can be switched off. A call takes about a quarter of its length to start.
 
 ## Develop
 

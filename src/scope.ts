@@ -2,8 +2,16 @@
 
 export type Side = 'own' | 'neutral' | 'hostile';
 export type Kind = 'air' | 'heli' | 'missile' | 'ship' | 'vehicle' | 'building' | 'other';
-export type Unit = { id: number; side: Side; kind: Kind; name: string; x: number; z: number; alt: number; seen: boolean; age: number };
-export type Snapshot = { mission: number; time: number; paused?: boolean; jam: number; me: number | null; targets: number[]; incoming: number[]; units: Unit[] };
+export type Unit = { id: number; side: Side; kind: Kind; name: string; x: number; z: number; alt: number; seen: boolean; age: number;
+  /** On your own missiles and bombs: what it is, and what it goes for. */
+  weapon?: 'bomb' | 'antiradar' | 'surface' | 'heat' | 'radar' | 'semiradar';
+  target?: number;
+  /** On an enemy vehicle, ship or building with air defences: how far they reach, in metres. */
+  reach?: number;
+};
+/** An airbase of your side; a runway is [x1, z1, x2, z2, reversible, takeoff, landing]. */
+export type Base = Point & { runways: [number, number, number, number, boolean, boolean, boolean][] };
+export type Snapshot = { hdg?: number | null; gear?: boolean; bases?: Base[]; mission: number; time: number; paused?: boolean; agl?: number | null; jam: number; me: number | null; targets: number[]; incoming: number[]; units: Unit[] };
 export type MapPicture = { name: string; width: number; height: number; image: string };
 export type Point = { x: number; z: number };
 
@@ -16,8 +24,10 @@ export type Track = Unit & {
   history: Sample[];
   samples: Sample[];
   removedAt?: number;
+  /** Whether you still saw it when it left the stream. */
+  sawEnd?: boolean;
 };
-export type Picture = { mission: number; time: number; paused: boolean; jam: number; me: number | null; targets: number[]; incoming: number[]; tracks: Map<number, Track> };
+export type Picture = { hdg?: number; gear?: boolean; bases?: Base[]; mission: number; time: number; paused: boolean; agl?: number; jam: number; me: number | null; targets: number[]; incoming: number[]; tracks: Map<number, Track> };
 
 export const NM = 1852;
 
@@ -38,14 +48,14 @@ export function step(picture: Picture, snap: Snapshot): Picture {
   for (const old of before.values()) {
     if (tracks.has(old.id)) continue;
     const removedAt = old.removedAt ?? snap.time;
-    tracks.set(old.id, { ...old, lost: true, speed: undefined, seen: false, removedAt });
+    tracks.set(old.id, { ...old, lost: true, speed: undefined, seen: false, removedAt, sawEnd: old.sawEnd ?? old.seen });
   }
   for (const track of tracks.values()) {
     const flies = isAir(track) || track.kind === 'missile';
     const gone = track.removedAt !== undefined && snap.time - track.removedAt > (track.kind === 'missile' ? 5 : 30);
     if (gone || (track.lost && flies && track.age > 60)) tracks.delete(track.id);
   }
-  return { mission: snap.mission, time: snap.time, paused: snap.paused ?? false, jam: snap.jam, me: snap.me, targets: snap.targets, incoming: snap.incoming, tracks };
+  return { hdg: snap.hdg ?? undefined, gear: snap.gear, bases: snap.bases, mission: snap.mission, time: snap.time, paused: snap.paused ?? false, agl: snap.agl ?? undefined, jam: snap.jam, me: snap.me, targets: snap.targets, incoming: snap.incoming, tracks };
 }
 
 function move(track: Track, old: Track | undefined, time: number) {

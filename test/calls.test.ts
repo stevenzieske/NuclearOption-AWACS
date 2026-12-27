@@ -121,6 +121,102 @@ test('held until you spawn, then the picture comes from you', () => {
   assert.match(watch(memory, picture, spawned).map((c) => say(c, picture, spawned)).join(), /picture, one group. Group one, bra /);
 });
 
+const shot = (id: number, rest: Partial<Unit> = {}): Unit => ({ ...me, id, kind: 'missile', weapon: 'surface', ...rest });
+const tank = (id: number, rest: Partial<Unit> = {}): Unit => foe({ id, kind: 'vehicle', alt: 0, z: 20 * NM, ...rest });
+const spoken = (calls: (string | null)[][]) => calls.flat().filter((c) => !/picture/.test(c!));
+
+test('a salvo is one call, worded after the weapon', () => {
+  const calls = spoken(fly([snap(0, [tank(5)]), snap(1, [tank(5), shot(20, { target: 5 })]), snap(1.5, [tank(5), shot(20, { target: 5 }), shot(21, { target: 5 })]), snap(3, [tank(5), shot(20, { target: 5 }), shot(21, { target: 5 })]), snap(4, [tank(5), shot(20), shot(21)])]));
+  assert.deepEqual(calls, ['Viper one one, Magic, copy, rifle, two.']);
+  const word = (weapon: Unit['weapon'], target?: Unit) => at(snap(0, [...(target ? [target] : []), shot(20, { weapon, target: target?.id })]), { kind: 'weapon', ids: [20] })!.split('copy, ')[1];
+  assert.equal(word('antiradar'), 'magnum.');
+  assert.equal(word('bomb'), 'pickle.');
+  assert.equal(word('heat'), 'fox two.');
+  assert.equal(word('radar'), 'fox three.');
+  assert.equal(word('semiradar'), 'fox one.');
+  assert.equal(word('surface', tank(5, { kind: 'ship' })), 'bruiser.');
+});
+
+test('splash once, when the weapon and its target are both gone', () => {
+  const flying = [tank(5), shot(20, { target: 5 }), shot(21, { target: 5 })];
+  const hit = spoken(fly([snap(0, [tank(5)]), snap(1, flying), snap(3, flying), snap(10, [tank(5)]), snap(11, []), snap(12, [])]));
+  assert.deepEqual(hit.slice(1), ['Viper one one, Magic, splash one.']);
+  const miss = spoken(fly([snap(0, [tank(5)]), snap(1, flying), snap(3, flying), snap(10, [tank(5)]), snap(30, [])]));
+  assert.equal(miss.length, 1);
+});
+
+test('no splash for a target you never saw, or did not see die', () => {
+  const fired = [shot(20, { target: 5 })];
+  assert.equal(spoken(fly([snap(0, []), snap(1, fired), snap(3, fired), snap(4, [])])).length, 1);
+  const unseen = tank(5, { seen: false, age: 30 });
+  assert.equal(spoken(fly([snap(0, [unseen]), snap(1, [unseen, ...fired]), snap(3, [unseen, ...fired]), snap(4, [])])).length, 1);
+});
+
+test('a known air defence is called once, when you come within its reach', () => {
+  const site = [tank(5, { z: 8 * NM, reach: 10 * NM }), tank(6, { z: 8.5 * NM, reach: 10 * NM })];
+  const calls = spoken(fly([snap(0, [tank(5, { reach: 10 * NM })]), snap(1, site), snap(2, site)]));
+  assert.deepEqual(calls, ['Viper one one, Magic, SAM, bullseye three six zero, eight, threatening.']);
+  assert.deepEqual(spoken(fly([snap(0, []), snap(1, [tank(5, { z: 1 * NM, reach: 2000 })])])), []);
+});
+
+test('the ground picture comes with the picture, only when asked for', () => {
+  const units = [tank(5), tank(6, { z: 30 * NM })];
+  assert.equal(fly([snap(0, units)])[0].length, 1);
+  assert.deepEqual(fly([snap(0, units)], { ...setup, ground: true })[0].slice(1), ['Viper one one, Magic, ground picture, two groups. Group one, bullseye three six zero, twenty. Group two, bullseye three six zero, thirty.']);
+});
+
+test('spawning gets a radio check, taking off the check-in, then the picture', () => {
+  const on = { ...setup, checkin: true };
+  const calls = fly([snap(0, [], { agl: 2 }), snap(1, [], { agl: 2 }), snap(20, [], { agl: 450 }), snap(21, [], { agl: 500 })], on);
+  assert.deepEqual(calls[0], ['Magic, Viper one one, radio check.', 'Viper one one, Magic, loud and clear.']);
+  assert.deepEqual(calls[1], []);
+  assert.deepEqual(calls[2], [
+    'Magic, Viper one one, checking in, airborne, angels one zero.',
+    'Viper one one, Magic, radar contact, bullseye three six zero, zero.',
+    'Viper one one, Magic, picture clean.',
+  ]);
+  assert.deepEqual(calls[3], []);
+});
+
+test('the check-in can be switched off, or only your own side of it', () => {
+  const up = [snap(0, [], { agl: 450 })];
+  assert.deepEqual(fly(up, { ...setup, checkin: true, off: ['checkin', 'mine'] })[0], ['Viper one one, Magic, picture clean.']);
+  assert.equal(fly(up, { ...setup, checkin: true, off: ['mine'] })[0].filter((c) => c!.startsWith('Magic,')).length, 0);
+  assert.equal(fly(up, { ...setup, checkin: true, off: ['checkin'] })[0].length, 1);
+});
+
+// A runway from 0 to 2000 m north: taken off towards three six zero, landed from either end.
+const bases = [{ x: 100, z: 1000, runways: [[0, 0, 0, 2000, true, true, true]] as [number, number, number, number, boolean, boolean, boolean][] }];
+const tower = { ...setup, checkin: true, tower: true };
+const here = (time: number, z: number, rest: Partial<Snapshot> = {}, alt = 0): Snapshot => ({ ...snap(time, [], { bases, hdg: 0, agl: 2, gear: true, ...rest }), units: [{ ...me, z, alt }] });
+
+test('the tower clears you for takeoff and hands you to the controller', () => {
+  const calls = fly([here(0, -100, { hdg: 90 }), here(10, 10), here(11, 10), here(40, 3000, { agl: 200 }, 200)], tower);
+  assert.deepEqual(calls[0], ['Magic, Viper one one, radio check.', 'Viper one one, Magic, loud and clear.', 'Tower, Viper one one, ready for taxi.', 'Viper one one, Tower, taxi to runway three six.']);
+  assert.deepEqual(calls[1], ['Tower, Viper one one, ready for departure.', 'Viper one one, Tower, runway three six, cleared for takeoff.']);
+  assert.deepEqual(calls[2], []);
+  assert.deepEqual(calls[3]!.slice(0, 3), ['Viper one one, Tower, airborne, contact Magic.', 'Contact Magic, Viper one one.', 'Magic, Viper one one, checking in, airborne, angels one.']);
+});
+
+test('lowering the gear near your base brings you home, once', () => {
+  const up = (time: number, z: number, gear: boolean, agl = 300, speed = {}) => here(time, z, { gear, agl, hdg: 180, ...speed }, agl);
+  const calls = fly([up(0, 20000, false), up(1, 9000, true), up(2, 8000, true), up(100, 1500, true, 1), up(103, 1500, true, 1)], tower);
+  const home = calls.slice(1).flat();
+  assert.deepEqual(home, [
+    'Magic, Viper one one, returning to base.',
+    'Viper one one, Magic, copy, contact Tower.',
+    'Tower, Viper one one, four miles north, gear down, full stop.',
+    'Viper one one, Tower, runway one eight, cleared to land.',
+    'Viper one one, Tower, welcome back, taxi to parking.',
+  ]);
+});
+
+test('no tower calls with them switched off, or away from a base', () => {
+  const calls = fly([here(0, -100, { hdg: 90 }), here(10, 10)], { ...tower, off: ['tower'] }).flat();
+  assert.equal(calls.filter((c) => /Tower/.test(c!)).length, 0);
+  assert.equal(fly([here(0, 50000)], tower).flat().filter((c) => /Tower/.test(c!)).length, 0);
+});
+
 test('jammed, no position is told', () => {
   assert.deepEqual(fly([snap(0, []), snap(1, [foe({ z: 10 * NM })], { jam: 1 })])[1], []);
 });

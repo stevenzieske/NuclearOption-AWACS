@@ -28,14 +28,15 @@ export function speaker(speak: (call: Call, signal: AbortSignal) => Promise<void
   return {
     add(calls: Call[]) {
       for (const call of calls) {
-        if (!queue.some((q) => q.kind === call.kind && q.ids.join() === call.ids.join())) queue.push(call);
+        if (!queue.some((q) => q.kind === call.kind && q.step === call.step && q.ids.join() === call.ids.join())) queue.push(call);
       }
       queue.sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind]);
       if (current && queue.length && PRIORITY[queue[0].kind] <= PRIORITY.threat && PRIORITY[queue[0].kind] < PRIORITY[current.call.kind]) {
         // What was cut off is said afterwards; it is dropped then if no longer true.
         const cut = current.call;
         stop();
-        queue.push(cut);
+        // Ahead of its equals, so an answer is not said before what it answers.
+        queue.unshift(cut);
         queue.sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind]);
       }
       next();

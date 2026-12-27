@@ -2,22 +2,36 @@
 // Brevity wording after ATP 1-02.1; distances are always nautical miles and feet, as on the radio.
 import { aspect, bearing, braa, groups, isAir, type Picture, type Point, type Track } from './scope.ts';
 
-export type Kind = 'missile' | 'threat' | 'merged' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'test';
-export type Call = { kind: Kind; ids: number[] };
+export type Kind = 'missile' | 'threat' | 'merged' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'weapon' | 'splash' | 'sam' | 'ground' | 'checkin' | 'tower' | 'mine' | 'test';
+/** step: which line of an exchange; ids then hold your aircraft. */
+export type Step = 'radio' | 'up' | 'taxi' | 'takeoff' | 'handoff' | 'rtb' | 'inbound' | 'parked';
+export type Call = { kind: Kind; ids: number[]; step?: Step };
 /** bullseye null: every position is bra from you. off: calls not to make. every: the picture again after minutes ± spread.
+ * checkin: a radio check when you spawn and the check-in once airborne, before any picture; 'mine' is your side of it.
+ * tower: taxi, takeoff and landing at your side's airbases, and the handoffs to and from the controller.
  * hold: say nothing yet (bullseye off and not spawned, so there is nothing to measure from). */
-export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number }; hold?: boolean };
+export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number }; hold?: boolean; ground?: boolean; checkin?: boolean; tower?: boolean };
 /** started: the opening picture was called. pictured: mission time of the last one; roll: -1 to 1, where in the spread the next falls. */
-export type Memory = { mission: number; time: number; started: boolean; pictured: number; roll: number; known: Set<number>; threats: Set<number>; merged: Set<number>; missiles: Set<number> };
+export type Memory = { mission: number; time: number; started: boolean; pictured: number; roll: number; known: Set<number>; threats: Set<number>; merged: Set<number>; missiles: Set<number>;
+  /** Your weapons in flight and what each goes for; fired waits until the salvo is over; hits counts down to the last chance of a splash. */
+  shots: Map<number, number | undefined>; fired: number[]; firedAt: number; hits: Map<number, number>; splashed: Set<number>; sams: Set<number>;
+  /** The aircraft that had its radio check, and the one that has checked in. */
+  greeted: number | null; checked: number | null;
+  /** Where this aircraft is with the tower: the last line said, and whether it was on the ground when first seen. */
+  tower: Step | null; grounded: boolean; gearWasUp: boolean };
 
 /** Lower goes first; the first two also cut off what is being said. */
-export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, bogey: 3, declare: 3, picture: 4, new: 5, faded: 6, test: 3 };
+export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, bogey: 3, declare: 3, weapon: 3, splash: 3, sam: 2, picture: 4, ground: 4, checkin: 3, tower: 3, mine: 3, new: 5, faded: 6, test: 3 };
 
 const THREAT = 15;
 const POPUP = 20;
 const MERGE = 3;
+/** Metres above the ground that count as airborne. */
+const AIRBORNE = 15;
+// shortcut: air defences reaching less than this are left out as guns, not missiles; set it from a flight that shows the real values.
+const SAM_REACH = 4000;
 
-export const newMemory = (mission = 0): Memory => ({ mission, time: 0, started: false, pictured: 0, roll: 0, known: new Set(), threats: new Set(), merged: new Set(), missiles: new Set() });
+export const newMemory = (mission = 0): Memory => ({ mission, time: 0, started: false, pictured: 0, roll: 0, known: new Set(), threats: new Set(), merged: new Set(), missiles: new Set(), shots: new Map(), fired: [], firedAt: 0, hits: new Map(), splashed: new Set(), sams: new Set(), greeted: null, checked: null, tower: null, grounded: false, gearWasUp: false });
 
 const DIGITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'niner'];
 const SMALL = [...DIGITS.slice(0, 9), 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
@@ -48,6 +62,28 @@ function clusters(picture: Picture, setup: Setup): Track[][] {
     .sort((a, b) => miles(from, a[0]) - miles(from, b[0]));
 }
 
+/** Enemy vehicles and ships in groups, nearest first. */
+function ground(picture: Picture, setup: Setup): Track[][] {
+  const from = meOf(picture) ?? setup.bullseye;
+  if (!from) return [];
+  const units = [...picture.tracks.values()].filter((t) => t.side === 'hostile' && (t.kind === 'vehicle' || t.kind === 'ship') && t.removedAt === undefined);
+  // groups() only takes aircraft that are seen; a unit on the ground is grouped by distance just the same.
+  return groups(units.map((t) => ({ ...t, kind: 'air' as const, seen: true })), 1)
+    .map((g) => g.sort((a, b) => miles(from, a) - miles(from, b)))
+    .sort((a, b) => miles(from, a[0]) - miles(from, b[0]));
+}
+
+/** A position without altitude or aspect, for what stands on the ground. */
+const spot = (picture: Picture, setup: Setup, t: Track) => (setup.bullseye ? `bullseye ${position(setup.bullseye, t)}` : `bra ${position(meOf(picture)!, t)}`);
+
+/** The brevity word for one of your weapons. */
+function release(picture: Picture, t: Track): string {
+  if (t.weapon === 'surface') return picture.tracks.get(t.target!)?.kind === 'ship' ? 'bruiser' : 'rifle';
+  return { bomb: 'pickle', antiradar: 'magnum', heat: 'fox two', radar: 'fox three', semiradar: 'fox one' }[t.weapon!];
+}
+
+const gone = (picture: Picture, id: number) => picture.tracks.get(id)?.removedAt !== undefined || !picture.tracks.has(id);
+
 /** Where a group is: from the bullseye, or bra from you with altitude and aspect. */
 function where(picture: Picture, setup: Setup, t: Track, direct = false): string {
   const me = meOf(picture);
@@ -61,12 +97,86 @@ function where(picture: Picture, setup: Setup, t: Track, direct = false): string
 
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
+const runwayName = (degrees: number) => digits(Math.round(degrees / 10) % 36 || 36, 2);
+
+/** The airbase within reach of you, and of its runways the end you would use: the nearer one. */
+function field(picture: Picture, use: 'takeoff' | 'landing') {
+  const me = meOf(picture);
+  if (!me) return null;
+  const [base] = (picture.bases ?? []).map((b) => ({ b, far: miles(me, b) })).sort((a, b) => a.far - b.far);
+  if (!base || base.far > 10) return null;
+  const ends = base.b.runways
+    .filter((r) => (use === 'takeoff' ? r[5] : r[6]))
+    .flatMap(([x1, z1, x2, z2, reversible]) => {
+      const start = { x: x1, z: z1 };
+      const end = { x: x2, z: z2 };
+      return reversible ? [{ start, end }, { start: end, end: start }] : [{ start, end }];
+    })
+    .sort((a, b) => miles(me, a.start) - miles(me, b.start));
+  return { ...base, end: ends[0], runway: ends[0] && runwayName(bearing(ends[0].start, ends[0].end)) };
+}
+
+/** On the runway and pointed along it. */
+function linedUp(picture: Picture) {
+  const me = meOf(picture);
+  const end = field(picture, 'takeoff')?.end;
+  if (!me || !end || picture.hdg === undefined || (me.speed ?? 0) > 15) return false;
+  const length = Math.hypot(end.end.x - end.start.x, end.end.z - end.start.z);
+  const [ux, uz] = [(end.end.x - end.start.x) / length, (end.end.z - end.start.z) / length];
+  const along = (me.x - end.start.x) * ux + (me.z - end.start.z) * uz;
+  const beside = Math.abs((me.x - end.start.x) * uz - (me.z - end.start.z) * ux);
+  const off = Math.abs(((picture.hdg - bearing(end.start, end.end) + 540) % 360) - 180);
+  return along > -50 && along < length && beside < 40 && off < 20;
+}
+
+/** Your line of an exchange and the answer to it. */
+function exchange(call: Call, picture: Picture, setup: Setup): string | null {
+  const me = meOf(picture);
+  if (!me || me.id !== call.ids[0]) return null;
+  const mine = call.kind === 'mine';
+  const open = `${setup.you}, ${call.kind === 'tower' ? 'Tower' : setup.us},`;
+  const to = (whom: string) => `${whom}, ${setup.you},`;
+  switch (call.step) {
+    case 'radio':
+      return mine ? `${to(setup.us)} radio check.` : `${open} loud and clear.`;
+    case 'up': {
+      if (mine) return `${to(setup.us)} checking in, airborne, angels ${digits(Math.max(1, Math.round(me.alt / 304.8)))}.`;
+      const from = setup.bullseye && picture.jam === 0 ? `, bullseye ${position(setup.bullseye, me)}` : '';
+      return `${open} radar contact${from}.`;
+    }
+    case 'taxi': {
+      const runway = field(picture, 'takeoff')?.runway;
+      return mine ? `${to('Tower')} ready for taxi.` : runway ? `${open} taxi to runway ${runway}.` : `${open} taxi at your discretion.`;
+    }
+    case 'takeoff': {
+      const runway = field(picture, 'takeoff')?.runway;
+      return mine ? `${to('Tower')} ready for departure.` : `${open} ${runway ? `runway ${runway}, ` : ''}cleared for takeoff.`;
+    }
+    case 'handoff':
+      return mine ? `Contact ${setup.us}, ${setup.you}.` : `${open} airborne, contact ${setup.us}.`;
+    case 'rtb':
+      return mine ? `${to(setup.us)} returning to base.` : `${open} copy, contact Tower.`;
+    case 'inbound': {
+      const home = field(picture, 'landing');
+      if (!home) return null;
+      if (!mine) return `${open} ${home.runway ? `runway ${home.runway}, ` : ''}cleared to land.`;
+      const out = Math.max(1, Math.round(home.far));
+      return `${to('Tower')} ${number(out)} mile${out > 1 ? 's' : ''} ${cardinal(bearing(home.b, me))}, gear down, full stop.`;
+    }
+    case 'parked':
+      return mine ? null : `${open} welcome back, taxi to parking.`;
+    default:
+      return null;
+  }
+}
+
 /** The words for a call from the picture as it is now, or null when it is no longer true. Call it right before speaking. */
 export function say(call: Call, picture: Picture, setup: Setup): string | null {
   const me = meOf(picture);
   const open = `${setup.you}, ${setup.us},`;
   if (call.kind === 'test') return `${open} radio check, how do you read?`;
   if (setup.hold) return null;
+  if (call.step) return exchange(call, picture, setup);
   if (call.kind === 'missile') {
     const t = picture.tracks.get(call.ids[0]);
     if (!me || !picture.incoming.includes(call.ids[0])) return null;
@@ -76,12 +186,26 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
     const t = picture.tracks.get(call.ids[0]);
     return t ? `${open} ${t.side === 'own' ? 'friendly' : t.side}.` : null;
   }
+  if (call.kind === 'weapon') {
+    const t = picture.tracks.get(call.ids[0]);
+    return t?.weapon ? `${open} copy, ${release(picture, t)}${call.ids.length > 1 ? `, ${number(call.ids.length)}` : ''}.` : null;
+  }
+  if (call.kind === 'splash') return `${open} splash ${number(call.ids.length)}.`;
   // Everything below tells positions, which a jammed scope does not have.
   if (picture.jam > 0) return null;
   if (call.kind === 'faded') {
     const t = picture.tracks.get(call.ids[0]);
     const from = setup.bullseye ?? me;
     return t?.lost && from ? `${setup.us}, group faded, ${setup.bullseye ? 'bullseye' : 'bra'} ${position(from, t)}.` : null;
+  }
+  if (call.kind === 'sam') {
+    const t = picture.tracks.get(call.ids[0]);
+    return t && t.removedAt === undefined && (setup.bullseye || me) ? `${open} SAM, ${spot(picture, setup, t)}, threatening.` : null;
+  }
+  if (call.kind === 'ground') {
+    const found = ground(picture, setup);
+    const told = found.slice(0, 3).map((g, i) => `Group ${number(i + 1)}, ${spot(picture, setup, g[0])}.`);
+    return found.length ? `${open} ground picture, ${number(found.length)} group${found.length > 1 ? 's' : ''}. ${told.join(' ')}` : null;
   }
   const all = clusters(picture, setup);
   if (call.kind === 'picture') {
@@ -119,19 +243,90 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
     if (!memory.missiles.has(id)) calls.push({ kind: 'missile', ids: [id] });
     memory.missiles.add(id);
   }
+  const made = (kind: Kind) => !setup.off?.includes(kind);
+
+  // Your weapons. A new one is held back until no other has left for a moment, so a salvo is one call.
+  for (const t of picture.tracks.values()) {
+    if (!t.weapon || t.removedAt !== undefined) continue;
+    if (!memory.shots.has(t.id)) memory.fired.push(t.id), (memory.firedAt = picture.time);
+    memory.shots.set(t.id, t.target ?? memory.shots.get(t.id));
+  }
+  if (memory.fired.length && picture.time - memory.firedAt >= 1.5) {
+    const words = new Map<string, number[]>();
+    for (const id of memory.fired) {
+      const t = picture.tracks.get(id);
+      if (!t?.weapon) continue;
+      const word = release(picture, t);
+      words.set(word, [...(words.get(word) ?? []), id]);
+    }
+    for (const ids of words.values()) calls.push({ kind: 'weapon', ids });
+    memory.fired = [];
+  }
+  // A target may take a while to die after the hit, so it gets some seconds.
+  for (const [id, target] of memory.shots) {
+    if (!gone(picture, id)) continue;
+    memory.shots.delete(id);
+    if (target !== undefined && picture.tracks.has(target) && picture.tracks.get(target)!.side !== 'own') memory.hits.set(target, picture.time + 8);
+  }
+  const splashed: number[] = [];
+  for (const [target, until] of memory.hits) {
+    // Only a death you saw: a contact that was already lost leaves the scope without a word.
+    if (gone(picture, target) && picture.tracks.get(target)?.sawEnd && picture.time <= until && !memory.splashed.has(target)) splashed.push(target), memory.splashed.add(target);
+    if (gone(picture, target) || picture.time > until) memory.hits.delete(target);
+  }
+  if (splashed.length) calls.push({ kind: 'splash', ids: splashed });
+
   // Jammed positions are not to be trusted: wait with everything else, and warn again of what is still close afterwards.
   if (picture.jam > 0) {
     memory.threats.clear();
     memory.merged.clear();
-    return calls.filter((call) => !setup.off?.includes(call.kind));
+    return calls.filter((call) => made(call.kind));
   }
-  const first = !memory.started;
-  memory.started = true;
-  const made = (kind: Kind) => !setup.off?.includes(kind);
+  // Spawning, taking off and coming home: your line and the answer. A new aircraft starts over.
+  // A recording without the height counts as airborne.
+  if (me && (setup.checkin || setup.tower)) {
+    const up = (picture.agl ?? Infinity) > AIRBORNE;
+    const say_ = (kind: 'checkin' | 'tower', step: Step, answerOnly = false) => {
+      if (!made(kind)) return;
+      const lines: Call[] = [{ kind: 'mine', ids: [me.id], step }, { kind, ids: [me.id], step }];
+      // You call first, except at the handoff, which you acknowledge.
+      if (step === 'handoff') lines.reverse();
+      calls.push(...lines.filter((line) => line.kind !== 'mine' || (!answerOnly && made('mine'))));
+    };
+    const towered = setup.tower && made('tower');
+    if (memory.greeted !== me.id) {
+      Object.assign(memory, { greeted: me.id, checked: null, tower: null, grounded: !up, gearWasUp: false });
+      if (!up) {
+        if (setup.checkin) say_('checkin', 'radio');
+        if (towered && field(picture, 'takeoff')) say_('tower', 'taxi'), (memory.tower = 'taxi');
+      }
+    }
+    if (!up && towered && memory.tower === 'taxi' && linedUp(picture)) say_('tower', 'takeoff'), (memory.tower = 'takeoff');
+    if (up && memory.checked !== me.id) {
+      if (towered && memory.grounded && memory.tower) say_('tower', 'handoff');
+      memory.tower = null;
+      memory.checked = me.id;
+      // The picture follows the check-in.
+      if (setup.checkin && made('checkin')) say_('checkin', 'up'), (memory.started = false);
+    }
+    // Home again: the gear comes down near a base of yours. Gear up again is a go-around.
+    if (towered && up && picture.gear && memory.tower === null && memory.gearWasUp && field(picture, 'landing')) {
+      if (setup.checkin) say_('checkin', 'rtb');
+      say_('tower', 'inbound');
+      memory.tower = 'inbound';
+    }
+    if (up && picture.gear === false) (memory.gearWasUp = true), (memory.tower = null);
+    if (memory.tower === 'inbound' && (picture.agl ?? Infinity) <= 3 && (me.speed ?? Infinity) < 60) say_('tower', 'parked', true), (memory.tower = 'parked');
+  }
+  // Until then the controller holds the picture.
+  const waiting = setup.checkin && made('checkin') && memory.checked !== me?.id;
   // Spread so the calls do not come like clockwork. Worked out each time, so a changed setting applies at once.
-  const due = setup.every && picture.time >= memory.pictured + Math.max(0.5, setup.every.minutes + memory.roll * setup.every.spread) * 60;
+  const first = !memory.started && !waiting;
+  memory.started ||= first;
+  const due = !waiting && setup.every && picture.time >= memory.pictured + Math.max(0.5, setup.every.minutes + memory.roll * setup.every.spread) * 60;
   if (first || due) {
     calls.push({ kind: 'picture', ids: [] });
+    if (setup.ground) calls.push({ kind: 'ground', ids: [] });
     memory.pictured = picture.time;
     memory.roll = random() * 2 - 1;
   }
@@ -155,11 +350,24 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
     ids.forEach((id) => memory.known.add(id));
   }
 
+  // An air defence you have come within reach of: once, until you are well out again. Its neighbours count as the same site.
+  if (me)
+    for (const t of picture.tracks.values()) {
+      if (t.side !== 'hostile' || t.removedAt !== undefined || (t.reach ?? 0) < SAM_REACH) continue;
+      const far = Math.hypot(t.x - me.x, t.z - me.z);
+      if (far > t.reach! * 1.1 + 1000) memory.sams.delete(t.id);
+      else if (far <= t.reach! && !memory.sams.has(t.id)) {
+        const known = [...memory.sams].some((id) => picture.tracks.has(id) && miles(t, picture.tracks.get(id)!) <= 3);
+        if (!known) calls.push({ kind: 'sam', ids: [t.id] });
+        memory.sams.add(t.id);
+      }
+    }
+
   // Lost for a while, not only out of sight for a moment.
-  const gone = [...picture.tracks.values()].filter((t) => memory.known.has(t.id) && t.lost && (t.age > 15 || (t.removedAt !== undefined && picture.time - t.removedAt > 10)));
-  for (const group of groups(gone.map((t) => ({ ...t, seen: true })), 1)) calls.push({ kind: 'faded', ids: group.map((t) => t.id) });
+  const faded = [...picture.tracks.values()].filter((t) => memory.known.has(t.id) && t.lost && (t.age > 15 || (t.removedAt !== undefined && picture.time - t.removedAt > 10)));
+  for (const group of groups(faded.map((t) => ({ ...t, seen: true })), 1)) calls.push({ kind: 'faded', ids: group.map((t) => t.id) });
   // Forgotten, so it is called afresh should it come back; so is whatever left the scope altogether.
   for (const id of memory.known) if (!picture.tracks.has(id)) memory.known.delete(id), memory.threats.delete(id), memory.merged.delete(id);
-  gone.forEach((t) => (memory.known.delete(t.id), memory.threats.delete(t.id), memory.merged.delete(t.id)));
+  faded.forEach((t) => (memory.known.delete(t.id), memory.threats.delete(t.id), memory.merged.delete(t.id)));
   return calls.filter((call) => made(call.kind)).sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind]);
 }

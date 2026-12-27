@@ -47,6 +47,15 @@ function App() {
   const replaying = useRef(false);
   const shownMission = useRef(0);
 
+  // Written by start.sh next to the page, so the token need not be typed. Without it, the field does the job.
+  useEffect(() => {
+    const script = Object.assign(document.createElement('script'), { src: 'token.js' });
+    script.onload = () => {
+      const given = (window as { AWACS_TOKEN?: unknown }).AWACS_TOKEN;
+      if (typeof given === 'string') setToken(given);
+    };
+    document.head.append(script);
+  }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
@@ -254,7 +263,7 @@ function App() {
               setAttempt(attempt + 1);
             }}
           >
-            <input class="input" name="token" type="password" aria-label="Token" placeholder="Token" defaultValue={token} autocomplete="off" />
+            <input key={token} class="input" name="token" type="password" aria-label="Token" placeholder="Token" defaultValue={token} autocomplete="off" />
             <button class="btn btn-sm btn-primary">Connect</button>
           </form>
           <Voice picture={picture} feed={feed} bullseye={eye} hold={!bulls && !me} token={token} />

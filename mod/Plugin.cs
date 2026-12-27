@@ -95,11 +95,16 @@ public class Plugin : BaseUnityPlugin
         var incoming = new JArray();
         uint? me = null;
         var missiles = new List<Missile>();
+        float? agl = null, hdg = null;
+        var gear = false;
         var hud = SceneSingleton<CombatHUD>.i;
 
         if (GameManager.GetLocalAircraft(out var aircraft) && aircraft != null && !aircraft.disabled)
         {
             me = aircraft.persistentID.Id;
+            agl = aircraft.radarAlt;
+            hdg = aircraft.transform.eulerAngles.y;
+            gear = aircraft.gearDeployed;
             var warning = aircraft.GetMissileWarningSystem();
             if (warning != null)
                 foreach (var missile in warning.knownMissiles)
@@ -132,6 +137,11 @@ public class Plugin : BaseUnityPlugin
             if (OnMap(missile) && !hq.factionUnits.Contains(missile.persistentID) && !hq.trackingDatabase.ContainsKey(missile.persistentID))
                 units.Add(Describe(missile, "hostile", missile.GlobalPosition(), true, 0));
 
+        // Only what is sent may be named as a target: a seeker can go for something your map does not show.
+        var sent = new HashSet<uint>();
+        foreach (JObject entry in units) sent.Add((uint)entry["id"]);
+        foreach (JObject entry in units) Arm(entry, hq, me, sent);
+
         server.Publish("state", new JObject
         {
             ["mission"] = mission,
@@ -140,6 +150,11 @@ public class Plugin : BaseUnityPlugin
             ["paused"] = Time.timeScale == 0f,
             ["jam"] = hud != null ? Math.Round(hud.jamAccumulation, 2) : 0,
             ["me"] = me,
+            ["hdg"] = hdg == null ? (double?)null : Math.Round(hdg.Value),
+            ["gear"] = gear,
+            ["bases"] = Bases(hq),
+            // Height above the ground: the check-in waits until you are in the air.
+            ["agl"] = agl == null ? (double?)null : Math.Round(agl.Value, 1),
             ["targets"] = targets,
             ["incoming"] = incoming,
             ["units"] = units,
@@ -161,6 +176,57 @@ public class Plugin : BaseUnityPlugin
         ["seen"] = seen,
         ["age"] = Math.Round(age, 1),
     };
+
+    /// <summary>What the calls about weapons need: your own missiles and bombs, and how far an enemy's air defence reaches.</summary>
+    /// <summary>Your side's airbases with their runways as [x1, z1, x2, z2, reversible, takeoff, landing], for the tower.</summary>
+    private static JArray Bases(FactionHQ hq)
+    {
+        var bases = new JArray();
+        foreach (var airbase in hq.GetAirbases())
+        {
+            if (airbase == null || airbase.disabled || airbase.center == null) continue;
+            var runways = new JArray();
+            foreach (var runway in airbase.runways)
+            {
+                if (runway == null || runway.Start == null || runway.End == null) continue;
+                var start = runway.Start.position.ToGlobalPosition();
+                var end = runway.End.position.ToGlobalPosition();
+                runways.Add(new JArray(Math.Round(start.x), Math.Round(start.z), Math.Round(end.x), Math.Round(end.z), runway.Reversable, runway.Takeoff, runway.Landing));
+            }
+            var at = airbase.center.position.ToGlobalPosition();
+            bases.Add(new JObject { ["x"] = Math.Round(at.x), ["z"] = Math.Round(at.z), ["runways"] = runways });
+        }
+        return bases;
+    }
+
+    private static void Arm(JObject entry, FactionHQ hq, uint? me, HashSet<uint> sent)
+    {
+        if (!UnitRegistry.TryGetUnit(new PersistentID { Id = (uint)entry["id"] }, out var unit)) return;
+        if (unit is Missile missile)
+        {
+            if (me == null || missile.ownerID.Id != me) return;
+            var weapon = Weapon(missile);
+            if (weapon == null) return;
+            entry["weapon"] = weapon;
+            if (missile.targetID.IsValid && sent.Contains(missile.targetID.Id)) entry["target"] = missile.targetID.Id;
+        }
+        else if (unit.NetworkHQ != null && unit.NetworkHQ != hq && !(unit is Aircraft))
+        {
+            var reach = unit.GetMaxRangeAntiAir();
+            if (reach > 0) entry["reach"] = Math.Round(reach);
+        }
+    }
+
+    private static string Weapon(Missile missile)
+    {
+        var info = missile.GetWeaponInfo();
+        if (info == null || info.cargo || info.troops || info.jammer) return null;
+        if (info.bomb || info.glideBomb) return "bomb";
+        var seeker = missile.GetSeekerType();
+        if (seeker == "ARAD") return "antiradar";
+        if (info.effectiveness.antiAir <= info.effectiveness.antiSurface) return "surface";
+        return seeker == "ARH" ? "radar" : seeker == "SARH" ? "semiradar" : "heat";
+    }
 
     private string Kind(Unit unit)
     {

@@ -85,7 +85,7 @@ To do later: **player requests.** The player asks for a call (`BOGEY DOPE`, `DEC
 
 ## Ground attack and weapon calls
 
-Planned 2026-12-27, not built. A real AWACS says little about ground targets (a JTAC or FAC(A) runs the attack) and the weapon words are the pilot's. The controller here acknowledges them and adds what a game needs.
+Built 2026-12-27, not yet tried in flight (step 1 below). A real AWACS says little about ground targets (a JTAC or FAC(A) runs the attack) and the weapon words are the pilot's. The controller here acknowledges them and adds what a game needs.
 
 | Call | When | Said (position as in the other calls) |
 |---|---|---|
@@ -110,6 +110,16 @@ Build in this order, each step tried before the next:
 4. Ground picture.
 
 Each has its own switch in the settings; ground picture starts off. Nothing is said about a target your map does not show, and a miss stays silent: the game does not tell the map why a weapon ended. A target someone else destroys while your weapon is on it still gets your splash.
+
+## Start with the game
+
+`start.sh` as a Steam launch option: voice service, scope page, token. Without it everything can still be started by hand.
+
+## Check-in
+
+Built 2026-12-27, not yet tried in flight. On spawning on the ground: "Magic, Viper one one, radio check." / "loud and clear." Above 15 m over ground: "checking in, airborne, angels ..." / "radar contact, bullseye ...", then the picture. Your side is spoken by a second voice. Switches: "Check-in" and "My side of the radio".
+
+Tower (switch "Tower and handoffs"), at your side's airbases within 10 nm, in a third voice: "ready for taxi" / "taxi to runway" on spawning; "cleared for takeoff" once lined up; "airborne, contact Magic" before the check-in. Gear down after it was up: "returning to base" / "contact Tower", "gear down, full stop" / "cleared to land", and "welcome back" on touchdown. Aircraft with fixed skids get no landing calls.
 
 ## Voice
 
