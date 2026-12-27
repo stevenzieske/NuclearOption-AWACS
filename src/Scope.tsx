@@ -69,7 +69,8 @@ export function Scope({ picture, map, view, onView, show, brightness, vector, me
     return { x: at.x + off.x, y: at.y + off.y };
   };
 
-  const tracks = [...picture.tracks.values()].filter((t) => shows(t, show) || t.id === hooked);
+  // Your own aircraft last, so nothing is drawn over it.
+  const tracks = [...picture.tracks.values()].filter((t) => shows(t, show) || t.id === hooked).sort((a, b) => Number(a.id === picture.me) - Number(b.id === picture.me));
   const labelled = tracks
     .filter((t) => (show.blocks && hasBlock(t)) || t.id === hooked)
     .map((t) => ({ id: t.id, ...shown(t) }))
@@ -158,12 +159,12 @@ export function Scope({ picture, map, view, onView, show, brightness, vector, me
         const corner = corners.current.get(t.id);
         const block = corner === undefined ? null : blockAt(at.x, at.y, corner, BLOCK);
         return (
-          <g key={t.id} class={`track ${t.side}${jammed ? ' jammed' : t.lost ? ' lost' : ''}${picture.targets.includes(t.id) ? ' target' : ''}`}>
+          <g key={t.id} class={`track ${t.side}${jammed ? ' jammed' : t.lost ? ' lost' : ''}${picture.targets.includes(t.id) ? ' target' : ''}${t.id === picture.me ? ' me' : ''}`}>
             {(jammed ? [] : t.history.slice(0, -1)).map((p) => (
               <circle class="history" cx={px(p).x} cy={px(p).y} r="1.5" />
             ))}
             {lead > 0 && !jammed && <line class="leader" x1={at.x} y1={at.y} x2={at.x + Math.sin(course) * lead} y2={at.y - Math.cos(course) * lead} />}
-            <g transform={`translate(${at.x} ${at.y})`}>
+            <g transform={`translate(${at.x} ${at.y})${t.id === picture.me ? ' scale(1.35)' : ''}`}>
               <path class="frame" d={framePath(t.side, t.kind)} />
               <path class="icon" d={ICONS[t.kind]} />
               {t.id === picture.me && <circle class="mine" r="15" />}

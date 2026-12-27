@@ -242,6 +242,7 @@ function App() {
             {picture.jam > 0 && <p class="note">Jammed: positions are scattered, bearings and ranges are withheld.</p>}
             {!mission && <p class="note">{up || replay ? 'No mission running.' : 'Paste the token into the panel and fly a mission.'}</p>}
             {problem && <p class="note note-danger">{problem}</p>}
+            {picture.paused && <p class="note">Game paused. The controller waits.</p>}
           </div>
         </main>
         <aside class="right">

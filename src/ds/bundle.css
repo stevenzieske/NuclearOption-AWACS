@@ -285,7 +285,10 @@ dialog.modal::backdrop { background: var(--overlay); }
 .scope .track .icon, .scope .leader, .scope .locked, .scope .mine { fill: none; stroke: var(--side); stroke-width: 1.25; }
 .scope .leader { opacity: 0.4; }
 .scope .history { fill: var(--side); opacity: .6; }
-.scope .mine { stroke-dasharray: 3 3; }
+/* Your own aircraft stands out: filled, ringed in white and drawn larger (the preview and the app scale it). */
+.scope .me .frame { fill: var(--side); stroke: #fff; stroke-width: 1.75; }
+.scope .me .icon { stroke: #04080a; stroke-width: 1.75; }
+.scope .mine { stroke: #fff; stroke-width: 1.5; }
 .scope .locked { stroke: #fff; stroke-width: 1.5; }
 .scope .hook { fill: none; stroke: #ffe066; stroke-width: 1.5; }
 .scope .alert { fill: none; stroke: #ff3030; stroke-width: 2.5; }
