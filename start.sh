@@ -4,7 +4,8 @@
 here=$(dirname "$(readlink -f "$0")")
 token_file=${AWACS_TOKEN_FILE:-"$HOME/.local/share/Steam/steamapps/common/Nuclear Option/BepInEx/config/NuclearOptionAwacs.token.txt"}
 # Steam's libraries break programs of the system, so these run without them.
-host() { env -u LD_PRELOAD -u LD_LIBRARY_PATH "$@"; }
+plain=(env -u LD_PRELOAD -u LD_LIBRARY_PATH)
+host() { "${plain[@]}" "$@"; }
 
 # The mod writes the token on the game's first start; the page reads it from this file next to itself.
 token=
@@ -15,18 +16,20 @@ fi
 
 # A voice service already running is used as it is.
 service=
-if ! (exec 3<>/dev/tcp/127.0.0.1/42681) 2>/dev/null; then
+if ! (exec 3<>/dev/tcp/127.0.0.1/${AWACS_VOICE_PORT:-42681}) 2>/dev/null; then
   uv=$(command -v uv || echo "$HOME/.local/bin/uv")
-  host "$uv" run --directory "$here/voice" python serve.py &
+  # Not through host(): $! would be a shell around it, and the service would outlive the game.
+  "${plain[@]}" "$uv" run --directory "$here/voice" python serve.py &
   service=$!
+  trap 'kill "$service" 2>/dev/null' EXIT
 fi
 
-# A window of its own in front, where Firefox is the default browser; else whatever opens pages.
+# A tab in the running Firefox, where that is the default browser; else whatever opens pages.
 open_scope() {
   local page=$here/dist/index.html
   if [[ $(host xdg-settings get default-web-browser 2>/dev/null) == *firefox* ]] && command -v firefox >/dev/null; then
     # Started by the desktop, not by Steam: else Steam calls the game running until the browser closes.
-    host systemd-run --user --quiet --collect -- firefox --new-window "$page" 2>/dev/null || host firefox --new-window "$page" &
+    host systemd-run --user --quiet --collect -- firefox --new-tab "$page" 2>/dev/null || host firefox --new-tab "$page" &
   else
     host xdg-open "$page" &
   fi
@@ -51,6 +54,3 @@ else
 fi
 
 "$@"
-status=$?
-[[ $service ]] && kill "$service" 2>/dev/null
-exit $status

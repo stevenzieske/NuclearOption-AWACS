@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { newMemory, say, watch, type Call, type Kind, type Setup } from './calls.ts';
 import { LEVELS, SOUNDS, transmit, type Levels } from './radio.ts';
 import type { Picture } from './scope.ts';
-import { speaker } from './speaker.ts';
+import { speaker, retry } from './speaker.ts';
 import { useStored } from './stored.ts';
 
 const PORT = 42681;
@@ -80,7 +80,9 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
         // Without urgency every call is read like routine: no exclamations, the calm delivery.
         const words = urgency ? made : made.replace(/!/g, '.');
         // Text/plain, so the browser asks without a preflight.
-        const reply = await fetch(`http://127.0.0.1:${PORT}/${token}`, { method: 'POST', body: JSON.stringify({ text: words, voice: speakerOf(call.kind, voice), kind: !urgency ? 'picture' : call.step === 'mayday' ? 'missile' : call.kind }), signal });
+        const ask = () => fetch(`http://127.0.0.1:${PORT}/${token}`, { method: 'POST', body: JSON.stringify({ text: words, voice: speakerOf(call.kind, voice), kind: !urgency ? 'picture' : call.step === 'mayday' ? 'missile' : call.kind }), signal });
+        // Sunrise comes as the game starts, when the voice service is still loading: it waits for it.
+        const reply = await (call.kind === 'sunrise' ? retry(ask, signal) : ask());
         if (!reply.ok) throw new Error(String(reply.status));
         buffer = await context.decodeAudioData(await reply.arrayBuffer());
         if (signal.aborted) return;

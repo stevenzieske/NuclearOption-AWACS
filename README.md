@@ -32,10 +32,10 @@ One setup, then the scope, the token and the voice come with the game.
    WINEDLLOVERRIDES="winhttp=n,b" /path/to/NuclearOption-AWACS/start.sh %command%
    ```
 
-3. Start the game. The scope opens in the browser; move its window to the second screen. The very first game start creates the token, so the scope gets it by itself from the second start on.
+3. Start the game. The scope opens in the browser; have the browser on the second screen. The very first game start creates the token, so the scope gets it by itself from the second start on.
 4. Let this one page play sound, so the voice needs no click. In Firefox: with the scope open, click the permissions icon left of the address, and set **Autoplay** to **Allow Audio and Video**. Your general autoplay setting can stay as it is. Press **Start voice** once; from then on it comes on by itself.
 
-What `start.sh` does: it starts the voice service (and stops it when the game ends), writes the token to `dist/token.js`, and opens the scope. With Firefox as the default browser it opens a window of its own, and on KDE Plasma brings it to the front. Any HTML file opened from this computer could load `dist/token.js`, so don't share the `dist` folder.
+What `start.sh` does: it starts the voice service (and stops it when the game ends), writes the token to `dist/token.js`, and opens the scope. With Firefox as the default browser it opens a tab in the window you used last, and on KDE Plasma brings that window to the front. Drag the tab to a window on the second screen if you want it there. Any HTML file opened from this computer could load `dist/token.js`, so don't share the `dist` folder.
 
 The scope keeps trying until the game is there, so nothing needs reloading. When you close the scope with the voice on, the voice service itself says sunset (needs `ffplay`, part of `ffmpeg`). If you open a second scope, the newer one takes over the voice.
 

@@ -1,6 +1,18 @@
 // The order the calls are spoken in. No DOM, so node tests it.
 import { PRIORITY, rank, type Call } from './calls.ts';
 
+/** Asks again each second while nothing answers, for a minute. An answer of any kind ends it, as does the signal. */
+export async function retry<T>(ask: () => Promise<T>, signal: AbortSignal, tries = 60, wait = 1000): Promise<T> {
+  for (;;) {
+    try {
+      return await ask();
+    } catch (problem) {
+      if (signal.aborted || --tries <= 0) throw problem;
+      await new Promise((done) => setTimeout(done, wait));
+    }
+  }
+}
+
 /**
  * Speaks one call at a time, most urgent first. A missile or threat cuts off anything less urgent.
  * `speak` asks for the words only when it is the call's turn, and stops when the signal says so.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newMemory, say, watch, type Call, type Setup } from '../src/calls.ts';
+import { retry } from '../src/speaker.ts';
 import { newPicture, step, type Picture, type Snapshot, type Unit } from '../src/scope.ts';
 
 const NM = 1852;
@@ -272,4 +273,11 @@ test('bogey dope and declare answer from what is known now', () => {
   assert.equal(at(s, { kind: 'declare', ids: [2] }), 'Viper one one, Magic, hostile.');
   assert.equal(at(s, { kind: 'declare', ids: [99] }), null);
   assert.equal(at(snap(0, []), { kind: 'bogey', ids: [] }), 'Viper one one, Magic, picture clean.');
+});
+
+test('the first call waits for a voice service still loading', async () => {
+  const signal = new AbortController().signal;
+  let asked = 0;
+  assert.equal(await retry(async () => (++asked < 3 ? Promise.reject(new Error('refused')) : 'ok'), signal, 5, 0), 'ok');
+  await assert.rejects(retry(() => Promise.reject(new Error('refused')), signal, 2, 0), /refused/);
 });
