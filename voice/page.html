@@ -8,11 +8,15 @@
   th, td { border: 1px solid #36383c; padding: 4px 8px; text-align: left; vertical-align: top; }
   td:first-child { max-width: 34em; }
   button { font: inherit; cursor: pointer; }
-  .bar { position: sticky; top: 0; background: #1b1b1d; padding: 8px 0; display: flex; gap: 16px; align-items: center; }
+  .bar { position: sticky; top: 0; background: #1b1b1d; padding: 8px 0; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+  #sounds { display: contents; }
+  #sounds input { width: 90px; vertical-align: middle; }
+  #sounds output { display: inline-block; width: 3ch; font-variant-numeric: tabular-nums; }
 </style>
 <div class="bar">
   <label><input type="checkbox" id="radio" checked> Radio effect</label>
   <button id="stop">Stop</button>
+  <span id="sounds"></span>
   <span id="status">Click a voice to hear a call, or its name to hear all of them.</span>
 </div>
 <table id="table"></table>
@@ -22,39 +26,79 @@
   let playing = [], run = 0;
 
   const bytes = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer;
-  // A short burst of noise, as a squelch opening and closing.
-  function squelch(at) {
-    const noise = context.createBuffer(1, context.sampleRate * 0.06, context.sampleRate);
-    noise.getChannelData(0).forEach((_, i, d) => (d[i] = (Math.random() * 2 - 1) * 0.15));
-    const source = new AudioBufferSourceNode(context, { buffer: noise });
-    source.connect(context.destination);
-    source.start(at);
-    playing.push(source);
+
+  // The background sounds, all made here: nothing to download, nobody's recording.
+  const SOUNDS = [
+    ['hiss', 'Radio static', 30],
+    ['cabin', 'Cabin noise', 35],
+    ['chatter', 'Crew chatter', 25],
+    ['click', 'Squelch clicks', 50],
+  ];
+  const levels = Object.fromEntries(SOUNDS.map(([key, , start]) => [key, Number(localStorage.getItem('voice.' + key) ?? start) / 100]));
+
+  function noise(ctx, seconds, colour) {
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * seconds), ctx.sampleRate);
+    let last = 0;
+    buffer.getChannelData(0).forEach((_, i, d) => {
+      const white = Math.random() * 2 - 1;
+      // "brown" piles the noise up into a rumble.
+      d[i] = colour === 'brown' ? (last = (last + 0.02 * white) / 1.02) * 3.5 : white;
+    });
+    return buffer;
   }
-  async function play(base64) {
-    await context.resume();
-    const source = new AudioBufferSourceNode(context, { buffer: await context.decodeAudioData(bytes(base64)) });
-    const done = new Promise((resolve) => (source.onended = resolve));
-    playing.push(source);
-    const at = context.currentTime + 0.05;
-    if (!document.getElementById('radio').checked) {
-      source.connect(context.destination);
-      source.start(at);
-      return done;
+
+  /** Connects a source through the filters to the output at a volume; returns it, scheduled from..to. */
+  function add(ctx, source, filters, volume, from, to) {
+    const chain = [...filters.map(([type, frequency, Q = 0.7]) => new BiquadFilterNode(ctx, { type, frequency, Q })), new GainNode(ctx, { gain: volume }), ctx.destination];
+    chain.reduce((a, b) => (a.connect(b), b), source);
+    source.start(from);
+    source.stop(to);
+    return source;
+  }
+
+  /**
+   * One radio transmission from `at`: the call, and around it whatever sounds are turned up.
+   * `other` is another call, heard muffled as a colleague talking behind the controller. Returns the sources; the first is the call.
+   */
+  function transmit(ctx, buffer, other, level, radio, at) {
+    const from = at + 0.3;
+    const end = from + buffer.duration + 0.3;
+    const voice = new AudioBufferSourceNode(ctx, { buffer });
+    if (radio) {
+      // The voice band only, squeezed hard.
+      const chain = [
+        new BiquadFilterNode(ctx, { type: 'highpass', frequency: 400, Q: 0.9 }),
+        new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 2800, Q: 0.9 }),
+        new DynamicsCompressorNode(ctx, { threshold: -30, ratio: 12, attack: 0.003, release: 0.15 }),
+        new GainNode(ctx, { gain: 1.3 }),
+        ctx.destination,
+      ];
+      chain.reduce((a, b) => (a.connect(b), b), voice);
+    } else voice.connect(ctx.destination);
+    voice.start(from);
+    const sources = [voice];
+    const loop = (b) => new AudioBufferSourceNode(ctx, { buffer: b, loop: true });
+    const band = [['highpass', 400], ['lowpass', 2800]];
+    if (level.hiss) sources.push(add(ctx, loop(noise(ctx, 2)), [['bandpass', 1800, 0.6]], level.hiss * 0.12, at, end));
+    if (level.cabin) {
+      sources.push(add(ctx, loop(noise(ctx, 3, 'brown')), [['lowpass', 500]], level.cabin * 0.35, at, end));
+      // Aircraft run on 400 Hz power, and it can be heard.
+      sources.push(add(ctx, new OscillatorNode(ctx, { frequency: 400 }), [], level.cabin * 0.008, at, end));
     }
-    // Radio: the voice band only, squeezed hard, between two squelch clicks.
-    const chain = [
-      new BiquadFilterNode(context, { type: 'highpass', frequency: 400, Q: 0.9 }),
-      new BiquadFilterNode(context, { type: 'lowpass', frequency: 2800, Q: 0.9 }),
-      new DynamicsCompressorNode(context, { threshold: -30, ratio: 12, attack: 0.003, release: 0.15 }),
-      new GainNode(context, { gain: 1.3 }),
-      context.destination,
-    ];
-    chain.reduce((from, to) => (from.connect(to), to), source);
-    squelch(at);
-    source.start(at + 0.08);
-    squelch(at + 0.1 + source.buffer.duration);
-    return done;
+    if (level.chatter && other) sources.push(add(ctx, loop(other), [['highpass', 300], ['lowpass', 1100]], level.chatter * 0.25, at, end));
+    if (level.click) for (const when of [at + 0.2, end - 0.15]) sources.push(add(ctx, new AudioBufferSourceNode(ctx, { buffer: noise(ctx, 0.06) }), band, level.click * 0.5, when, when + 0.06));
+    return sources;
+  }
+
+  async function play(voiceData, i) {
+    await context.resume();
+    const decode = (base64) => context.decodeAudioData(bytes(base64));
+    // The colleague is the next voice reading some other call.
+    const next = data.voices[(data.voices.indexOf(voiceData) + 1) % data.voices.length];
+    const [buffer, other] = await Promise.all([decode(voiceData.clips[i]), decode(next.clips[(i + 7) % next.clips.length])]);
+    const sources = transmit(context, buffer, other, levels, document.getElementById('radio').checked, context.currentTime + 0.05);
+    playing.push(...sources);
+    return new Promise((resolve) => (sources[0].onended = () => setTimeout(resolve, 600)));
   }
   function stop() {
     run++;
@@ -62,6 +106,18 @@
     playing = [];
   }
   document.getElementById('stop').onclick = stop;
+
+  for (const [key, name] of SOUNDS) {
+    const label = document.getElementById('sounds').appendChild(document.createElement('label'));
+    const slider = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 100, value: levels[key] * 100, ariaLabel: name });
+    const shown = Object.assign(document.createElement('output'), { textContent: slider.value });
+    slider.oninput = () => {
+      levels[key] = slider.value / 100;
+      shown.textContent = slider.value;
+      localStorage.setItem('voice.' + key, slider.value);
+    };
+    label.append(name + ' ', slider, ' ', shown);
+  }
 
   const table = document.getElementById('table');
   const cell = (row, tag, content) => row.appendChild(Object.assign(document.createElement(tag), content));
@@ -73,10 +129,7 @@
     button.onclick = async () => {
       stop();
       const mine = run;
-      for (const clip of voice.clips) {
-        if (mine !== run) return;
-        await play(clip);
-      }
+      for (let i = 0; i < voice.clips.length && mine === run; i++) await play(voice, i);
     };
   });
   data.calls.forEach((call, i) => {
@@ -84,7 +137,7 @@
     cell(row, 'td', { textContent: `${call.kind}: ${call.text}` });
     data.voices.forEach((voice) => {
       const button = cell(cell(row, 'td', {}), 'button', { textContent: '▶', ariaLabel: `${voice.name}, call ${i + 1}` });
-      button.onclick = () => (stop(), play(voice.clips[i]));
+      button.onclick = () => (stop(), play(voice, i));
     });
   });
 </script>

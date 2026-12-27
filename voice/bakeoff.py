@@ -2,8 +2,9 @@
 
 uv run python bakeoff.py           needs the models; downloads them the first time
 python3 bakeoff.py --check         needs nothing: a page of test tones, to check the harness
+python3 bakeoff.py --page          puts the calls already in out/listen.html into the current page.html
 """
-import base64, io, json, math, os, struct, sys, time, urllib.request, wave
+import base64, io, json, math, os, re, struct, sys, time, urllib.request, wave
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -103,7 +104,14 @@ def check():
 if __name__ == "__main__":
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
     testing = "--check" in sys.argv
-    html = check() if testing else page(calls := read_calls((HERE / "calls.txt").read_text()), speak(calls))
+    if testing:
+        html = check()
+    elif "--page" in sys.argv:
+        old = json.loads(re.search(r"const data = (\{.*\});\n", (HERE / "out" / "listen.html").read_text()).group(1))
+        html = page(old["calls"], old["voices"])
+    else:
+        calls = read_calls((HERE / "calls.txt").read_text())
+        html = page(calls, speak(calls))
     out = HERE / "out"
     out.mkdir(exist_ok=True)
     (out / ("check.html" if testing else "listen.html")).write_text(html)

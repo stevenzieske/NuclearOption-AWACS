@@ -97,6 +97,8 @@ Pick the model by ear, not from spec sheets:
 
 - Bake-off: the same 15 calls, male and female, with and without the radio effect. You choose. Measure time to first sound while the game runs; target under 1 s for `THREAT`.
 - Radio effect (band-pass, compression, squelch click) in Web Audio, switchable.
+- Background sounds while the controller transmits, each with its own volume: radio static, cabin noise, crew chatter, squelch clicks. Tried out in `voice/page.html`; the app takes them over with the voice.
+- 2026-12-27: all eight tested voices (Kokoro and Pocket TTS) are liked and kept for now.
 - A quicker, tighter delivery on `THREAT` comes from a second reference clip, where the model supports cloning.
 - Reference clips: only your own recordings or clips licensed for this. No clone of a real person without consent.
 

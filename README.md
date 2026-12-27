@@ -38,7 +38,7 @@ Picks the controller's voices by ear. `uv sync` and the models are about 1 GB of
 cd voice && uv sync && uv run python bakeoff.py
 ```
 
-Then open `voice/out/listen.html`. `python3 voice/bakeoff.py --check` checks the harness without any download.
+Then open `voice/out/listen.html`. It has a volume slider for each background sound: radio static, cabin noise, crew chatter and squelch clicks. They are generated in the page. `python3 voice/bakeoff.py --check` checks the harness without any download.
 
 ## Uninstall
 
