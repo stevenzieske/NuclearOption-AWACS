@@ -1,5 +1,5 @@
 // The order the calls are spoken in. No DOM, so node tests it.
-import { PRIORITY, type Call } from './calls.ts';
+import { PRIORITY, rank, type Call } from './calls.ts';
 
 /**
  * Speaks one call at a time, most urgent first. A missile or threat cuts off anything less urgent.
@@ -30,14 +30,14 @@ export function speaker(speak: (call: Call, signal: AbortSignal) => Promise<void
       for (const call of calls) {
         if (!queue.some((q) => q.kind === call.kind && q.step === call.step && q.ids.join() === call.ids.join())) queue.push(call);
       }
-      queue.sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind]);
-      if (current && queue.length && PRIORITY[queue[0].kind] <= PRIORITY.threat && PRIORITY[queue[0].kind] < PRIORITY[current.call.kind]) {
+      queue.sort((a, b) => rank(a) - rank(b));
+      if (current && queue.length && rank(queue[0]) <= PRIORITY.threat && rank(queue[0]) < rank(current.call)) {
         // What was cut off is said afterwards; it is dropped then if no longer true.
         const cut = current.call;
         stop();
         // Ahead of its equals, so an answer is not said before what it answers.
         queue.unshift(cut);
-        queue.sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind]);
+        queue.sort((a, b) => rank(a) - rank(b));
       }
       next();
     },

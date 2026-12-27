@@ -24,6 +24,11 @@ const CALLS: [Kind, string][] = [
   ['sam', 'SAM'],
   ['checkin', 'Check-in'],
   ['tower', 'Tower and handoffs'],
+  ['bingo', 'Bingo'],
+  ['winchester', 'Winchester'],
+  ['mayday', 'Mayday'],
+  ['mud', 'Mud'],
+  ['singer', 'Singer'],
   ['mine', 'My side of the radio'],
 ];
 
@@ -46,13 +51,14 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
   const [off, setOff] = useStored<Kind[]>('awacs.off', []);
   const [every, setEvery] = useStored('awacs.every', { minutes: 5, spread: 1 });
   const [ground, setGround] = useStored('awacs.ground', false);
+  const [bingo, setBingo] = useStored('awacs.bingo', 25);
   const [problem, setProblem] = useState('');
   const [said, setSaid] = useState('');
   const memory = useRef(newMemory());
   const audio = useRef<AudioContext | null>(null);
   const last = useRef<AudioBuffer | null>(null);
   // What the queue reads when a call's turn comes, which may be after this render.
-  const setup: Setup = { you, us, bullseye, off, every, hold, ground, checkin: true, tower: true };
+  const setup: Setup = { you, us, bullseye, off, every, hold, ground, checkin: true, tower: true, bingo: bingo / 100 };
   const now = useRef({ picture, setup, voice, token, levels, urgency });
   now.current = { picture, setup, voice, token, levels, urgency };
 
@@ -71,12 +77,12 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
         // Without urgency every call is read like routine: no exclamations, the calm delivery.
         const words = urgency ? made : made.replace(/!/g, '.');
         // Text/plain, so the browser asks without a preflight.
-        const reply = await fetch(`http://127.0.0.1:${PORT}/${token}`, { method: 'POST', body: JSON.stringify({ text: words, voice: speakerOf(call.kind, voice), kind: urgency ? call.kind : 'picture' }), signal });
+        const reply = await fetch(`http://127.0.0.1:${PORT}/${token}`, { method: 'POST', body: JSON.stringify({ text: words, voice: speakerOf(call.kind, voice), kind: !urgency ? 'picture' : call.step === 'mayday' ? 'missile' : call.kind }), signal });
         if (!reply.ok) throw new Error(String(reply.status));
         buffer = await context.decodeAudioData(await reply.arrayBuffer());
         if (signal.aborted) return;
         // Jammed while the voice was being made: the words may tell what the scope no longer does, so make them again.
-        if (picture.jam > 0 || now.current.picture.jam === 0 || ['declare', 'test', 'weapon', 'splash', 'mine', 'tower'].includes(call.kind)) {
+        if (picture.jam > 0 || now.current.picture.jam === 0 || ['declare', 'test', 'weapon', 'splash', 'mine', 'tower', 'bingo', 'winchester', 'mud', 'singer'].includes(call.kind)) {
           text = words;
           levels = now.current.levels;
           break;
@@ -119,7 +125,7 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
   // Positions stop being told the moment the jamming starts.
   const jammed = picture.jam > 0;
   useEffect(() => {
-    if (jammed) queue.current!.cut((call) => !['declare', 'missile', 'test', 'weapon', 'splash', 'mine', 'tower'].includes(call.kind));
+    if (jammed) queue.current!.cut((call) => !['declare', 'missile', 'test', 'weapon', 'splash', 'mine', 'tower', 'bingo', 'winchester', 'mayday', 'mud', 'singer'].includes(call.kind));
   }, [jammed]);
   useEffect(() => () => (queue.current!.clear(), trial.current!.clear()), []);
 
@@ -229,6 +235,25 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
             {minutes('minutes', 'Picture every (min)', 1)}
             {minutes('spread', 'Give or take (min)', 0)}
           </div>
+
+          <label class="field">
+            <span class="field-label">Bingo fuel (%)</span>
+            <input
+              class="input"
+              type="number"
+              min="5"
+              max="90"
+              step="5"
+              defaultValue={bingo}
+              disabled={off.includes('bingo')}
+              onChange={(e) => {
+                const value = e.currentTarget.valueAsNumber;
+                const kept = Number.isFinite(value) ? Math.min(90, Math.max(5, value)) : bingo;
+                e.currentTarget.value = String(kept);
+                setBingo(kept);
+              }}
+            />
+          </label>
 
           <h3 class="panel-title">Sound</h3>
           {range('volume', 'Volume')}

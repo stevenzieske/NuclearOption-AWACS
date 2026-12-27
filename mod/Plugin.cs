@@ -22,6 +22,11 @@ public class Plugin : BaseUnityPlugin
     private Sprite sentMap;
     private int mission;
     private float next;
+    // Your aircraft, kept past the moment it stops counting as yours, to hear of the ejection.
+    private Aircraft flown;
+    private uint? ejected;
+    // Surface radars that have you: unit id to the time of the last ping.
+    private readonly Dictionary<Unit, float> pings = new Dictionary<Unit, float>();
     private string lastError;
 
     private void Awake()
@@ -66,7 +71,7 @@ public class Plugin : BaseUnityPlugin
                 if (ReferenceEquals(side, null)) return;
                 side = null;
                 sentMap = null;
-                rotors.Clear();
+                Forget();
                 server.Publish("map", "null", true);
                 server.Publish("state", "null", true);
                 return;
@@ -75,7 +80,7 @@ public class Plugin : BaseUnityPlugin
             {
                 side = hq;
                 sentMap = null;
-                rotors.Clear();
+                Forget();
                 mission++;
             }
             SendMap();
@@ -98,6 +103,13 @@ public class Plugin : BaseUnityPlugin
         float? agl = null, hdg = null;
         var gear = false;
         var hud = SceneSingleton<CombatHUD>.i;
+        var singer = new JArray();
+        var mud = new JArray();
+        float? fuel = null;
+        int? ammo = null;
+
+        // Read before a new aircraft replaces the one that was ejected from.
+        if (flown != null && flown.HasEjected()) ejected = flown.persistentID.Id;
 
         if (GameManager.GetLocalAircraft(out var aircraft) && aircraft != null && !aircraft.disabled)
         {
@@ -105,6 +117,19 @@ public class Plugin : BaseUnityPlugin
             agl = aircraft.radarAlt;
             hdg = aircraft.transform.eulerAngles.y;
             gear = aircraft.gearDeployed;
+            Listen(aircraft);
+            if (!aircraft.HasEjected()) ejected = null;
+            fuel = aircraft.GetFuelLevel();
+            ammo = Ordnance(aircraft);
+            foreach (var ping in pings)
+                if (ping.Key != null && !ping.Key.disabled && Time.timeSinceLevelLoad - ping.Value < 10)
+                {
+                    var from = aircraft.GlobalPosition();
+                    var at = ping.Key.GlobalPosition();
+                    var bearing = (Math.Atan2(at.x - from.x, at.z - from.z) * 180 / Math.PI + 360) % 360;
+                    // The bearing only, as the warning receiver shows it.
+                    mud.Add(new JObject { ["id"] = ping.Key.persistentID.Id, ["bearing"] = Math.Round(bearing) });
+                }
             var warning = aircraft.GetMissileWarningSystem();
             if (warning != null)
                 foreach (var missile in warning.knownMissiles)
@@ -112,6 +137,7 @@ public class Plugin : BaseUnityPlugin
                     {
                         missiles.Add(missile);
                         incoming.Add(missile.persistentID.Id);
+                        if (FromSurface(missile)) singer.Add(missile.persistentID.Id);
                     }
             if (hud != null)
                 foreach (var target in hud.TargetList)
@@ -153,6 +179,11 @@ public class Plugin : BaseUnityPlugin
             ["hdg"] = hdg == null ? (double?)null : Math.Round(hdg.Value),
             ["gear"] = gear,
             ["bases"] = Bases(hq),
+            ["fuel"] = fuel == null ? (double?)null : Math.Round(fuel.Value, 3),
+            ["ammo"] = ammo,
+            ["ejected"] = ejected,
+            ["mud"] = mud,
+            ["singer"] = singer,
             // Height above the ground: the check-in waits until you are in the air.
             ["agl"] = agl == null ? (double?)null : Math.Round(agl.Value, 1),
             ["targets"] = targets,
@@ -178,6 +209,53 @@ public class Plugin : BaseUnityPlugin
     };
 
     /// <summary>What the calls about weapons need: your own missiles and bombs, and how far an enemy's air defence reaches.</summary>
+    /// <summary>Nothing of the last mission or side carries over.</summary>
+    private void Forget()
+    {
+        rotors.Clear();
+        pings.Clear();
+        if (flown != null) flown.onRadarWarning -= Pinged;
+        flown = null;
+        ejected = null;
+    }
+
+    private void Listen(Aircraft aircraft)
+    {
+        if (aircraft == flown) return;
+        if (flown != null) flown.onRadarWarning -= Pinged;
+        flown = aircraft;
+        pings.Clear();
+        flown.onRadarWarning += Pinged;
+    }
+
+    private void Pinged(Aircraft.OnRadarWarning warning)
+    {
+        var emitter = warning.emitter;
+        if (emitter != null && warning.detected && warning.isTarget && !(emitter is Aircraft) && !(emitter is Missile))
+            pings[emitter] = Time.timeSinceLevelLoad;
+    }
+
+    /// <summary>A radar-guided missile from something that does not fly.</summary>
+    private static bool FromSurface(Missile missile)
+    {
+        var seeker = missile.GetSeekerType();
+        return (seeker == "ARH" || seeker == "SARH")
+            && UnitRegistry.TryGetUnit(missile.ownerID, out var owner) && !(owner is Aircraft);
+    }
+
+    /// <summary>Missiles, bombs and rockets left on your aircraft; guns do not count.</summary>
+    private static int Ordnance(Aircraft aircraft)
+    {
+        var left = 0;
+        foreach (var station in aircraft.weaponStations)
+        {
+            var info = station?.WeaponInfo;
+            if (info != null && !(info.gun || info.cargo || info.troops || info.jammer || info.energy || info.sling || info.jato || info.rearmGround || info.rearmShip))
+                left += station.Ammo;
+        }
+        return left;
+    }
+
     /// <summary>Your side's airbases with their runways as [x1, z1, x2, z2, reversible, takeoff, landing], for the tower.</summary>
     private static JArray Bases(FactionHQ hq)
     {

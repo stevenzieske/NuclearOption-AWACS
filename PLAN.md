@@ -121,6 +121,18 @@ Built 2026-12-27, not yet tried in flight. On spawning on the ground: "Magic, Vi
 
 Tower (switch "Tower and handoffs"), at your side's airbases within 10 nm, in a third voice: "ready for taxi" / "taxi to runway" on spawning; "cleared for takeoff" once lined up; "airborne, contact Magic" before the check-in. Gear down after it was up: "returning to base" / "contact Tower", "gear down, full stop" / "cleared to land", and "welcome back" on touchdown. Aircraft with fixed skids get no landing calls.
 
+## Your reports
+
+Built 2026-12-27, not yet tried in flight. Your line in your voice, then the controller's answer; each has a switch.
+
+| Report | When |
+|---|---|
+| bingo | airborne, fuel at or below the set share (default 25 %) |
+| winchester | the last missile, bomb or rocket is gone; guns do not count |
+| mayday | you ejected, also with the bullseye off |
+| mud | a surface radar targets you, with its bearing only; again after a quiet minute |
+| singer | a radar-guided missile from the surface is in your warning list |
+
 ## Voice
 
 Runs on the CPU, so the game keeps the GPU (this PC: RX 7900, 32 threads). The scope page plays the sound, after one click to allow audio.

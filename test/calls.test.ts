@@ -217,6 +217,45 @@ test('no tower calls with them switched off, or away from a base', () => {
   assert.equal(fly([here(0, 50000)], tower).flat().filter((c) => /Tower/.test(c!)).length, 0);
 });
 
+const air = (time: number, rest: Partial<Snapshot> = {}) => snap(time, [], { agl: 500, ...rest });
+
+test('bingo and winchester once each, with the way home', () => {
+  const home = [{ x: 0, z: -15 * NM, runways: [] }];
+  const calls = fly([air(0, { fuel: 0.9, ammo: 4, bases: home }), air(1, { fuel: 0.24, ammo: 0, bases: home }), air(2, { fuel: 0.23, ammo: 0, bases: home })], { ...setup, bingo: 0.25 });
+  assert.deepEqual(calls[1], [
+    'Magic, Viper one one, bingo.',
+    'Viper one one, Magic, copy bingo, return to base, home plate one eight zero, fifteen.',
+    'Magic, Viper one one, winchester.',
+    'Viper one one, Magic, copy winchester, return to base, home plate one eight zero, fifteen.',
+  ]);
+  assert.deepEqual(calls[2], []);
+  // Spawned without weapons is not winchester.
+  assert.equal(fly([air(0, { ammo: 0 }), air(1, { ammo: 0 })]).flat().filter((c) => /winchester/.test(c!)).length, 0);
+});
+
+test('mayday after ejecting, also while everything else is held', () => {
+  const out = (time: number) => air(time, { me: null, ejected: 1 });
+  const calls = fly([air(0), out(1), out(2)]);
+  assert.deepEqual(calls[1], ['Mayday, mayday, mayday, Viper one one, ejecting.', 'Viper one one, Magic, copy mayday, bullseye three six zero, zero, search and rescue notified.']);
+  assert.deepEqual(calls[2], []);
+  let picture = newPicture();
+  const memory = newMemory();
+  const held = { ...setup, bullseye: null, hold: true };
+  picture = step(picture, out(1));
+  assert.deepEqual(watch(memory, picture, held).map((c) => say(c, picture, held)), ['Mayday, mayday, mayday, Viper one one, ejecting.', 'Viper one one, Magic, copy mayday, search and rescue notified.']);
+  picture = step(picture, out(2));
+  assert.deepEqual(watch(memory, picture, held), []);
+});
+
+test('mud for a surface radar that has you, singer for its missile', () => {
+  const sam = foe({ id: 9, kind: 'missile', x: 5 * NM, z: 0 });
+  const ping = { mud: [{ id: 7, bearing: 270 }] };
+  const calls = fly([air(0), air(1, ping), air(2, ping), air(3, { ...ping }), snap(4, [sam], { agl: 500, incoming: [9], singer: [9] })]);
+  assert.deepEqual(calls[1], ['Magic, Viper one one, mud, two seven zero.', 'Viper one one, Magic, copy mud, two seven zero.']);
+  assert.deepEqual(calls[2], []);
+  assert.deepEqual(calls[4], ['Viper one one! Missile! East!', 'Magic, Viper one one, singer, zero niner zero.', 'Viper one one, Magic, copy singer.']);
+});
+
 test('jammed, no position is told', () => {
   assert.deepEqual(fly([snap(0, []), snap(1, [foe({ z: 10 * NM })], { jam: 1 })])[1], []);
 });

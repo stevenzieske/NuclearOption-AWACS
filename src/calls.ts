@@ -2,15 +2,16 @@
 // Brevity wording after ATP 1-02.1; distances are always nautical miles and feet, as on the radio.
 import { aspect, bearing, braa, groups, isAir, type Picture, type Point, type Track } from './scope.ts';
 
-export type Kind = 'missile' | 'threat' | 'merged' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'weapon' | 'splash' | 'sam' | 'ground' | 'checkin' | 'tower' | 'mine' | 'test';
+export type Kind = 'missile' | 'threat' | 'merged' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'weapon' | 'splash' | 'sam' | 'ground' | 'checkin' | 'tower' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer' | 'mine' | 'test';
 /** step: which line of an exchange; ids then hold your aircraft. */
-export type Step = 'radio' | 'up' | 'taxi' | 'takeoff' | 'handoff' | 'rtb' | 'inbound' | 'parked';
+export type Step = 'radio' | 'up' | 'taxi' | 'takeoff' | 'handoff' | 'rtb' | 'inbound' | 'parked' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer';
 export type Call = { kind: Kind; ids: number[]; step?: Step };
 /** bullseye null: every position is bra from you. off: calls not to make. every: the picture again after minutes ± spread.
  * checkin: a radio check when you spawn and the check-in once airborne, before any picture; 'mine' is your side of it.
  * tower: taxi, takeoff and landing at your side's airbases, and the handoffs to and from the controller.
+ * bingo: the share of fuel left at which you call bingo.
  * hold: say nothing yet (bullseye off and not spawned, so there is nothing to measure from). */
-export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number }; hold?: boolean; ground?: boolean; checkin?: boolean; tower?: boolean };
+export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number }; hold?: boolean; ground?: boolean; checkin?: boolean; tower?: boolean; bingo?: number };
 /** started: the opening picture was called. pictured: mission time of the last one; roll: -1 to 1, where in the spread the next falls. */
 export type Memory = { mission: number; time: number; started: boolean; pictured: number; roll: number; known: Set<number>; threats: Set<number>; merged: Set<number>; missiles: Set<number>;
   /** Your weapons in flight and what each goes for; fired waits until the salvo is over; hits counts down to the last chance of a splash. */
@@ -18,10 +19,15 @@ export type Memory = { mission: number; time: number; started: boolean; pictured
   /** The aircraft that had its radio check, and the one that has checked in. */
   greeted: number | null; checked: number | null;
   /** Where this aircraft is with the tower: the last line said, and whether it was on the ground when first seen. */
-  tower: Step | null; grounded: boolean; gearWasUp: boolean };
+  tower: Step | null; grounded: boolean; gearWasUp: boolean;
+  /** bingo and armed: which aircraft has called bingo, and which still carries weapons. mud: when each surface radar was last heard. */
+  mayday: number | null; bingo: number | null; armed: number | null; mud: Map<number, number>; singers: Set<number> };
 
 /** Lower goes first; the first two also cut off what is being said. */
-export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, bogey: 3, declare: 3, weapon: 3, splash: 3, sam: 2, picture: 4, ground: 4, checkin: 3, tower: 3, mine: 3, new: 5, faded: 6, test: 3 };
+export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, bogey: 3, declare: 3, weapon: 3, splash: 3, sam: 2, picture: 4, ground: 4, checkin: 3, tower: 3, mine: 3, bingo: 3, winchester: 3, mayday: 1, mud: 3, singer: 3, new: 5, faded: 6, test: 3 };
+
+/** Where a call stands in the queue: your own mayday goes with the answer to it, ahead of the rest. */
+export const rank = (call: Call) => (call.step === 'mayday' ? PRIORITY.mayday : PRIORITY[call.kind]);
 
 const THREAT = 15;
 const POPUP = 20;
@@ -31,7 +37,7 @@ const AIRBORNE = 15;
 // shortcut: air defences reaching less than this are left out as guns, not missiles; set it from a flight that shows the real values.
 const SAM_REACH = 4000;
 
-export const newMemory = (mission = 0): Memory => ({ mission, time: 0, started: false, pictured: 0, roll: 0, known: new Set(), threats: new Set(), merged: new Set(), missiles: new Set(), shots: new Map(), fired: [], firedAt: 0, hits: new Map(), splashed: new Set(), sams: new Set(), greeted: null, checked: null, tower: null, grounded: false, gearWasUp: false });
+export const newMemory = (mission = 0): Memory => ({ mission, time: 0, started: false, pictured: 0, roll: 0, known: new Set(), threats: new Set(), merged: new Set(), missiles: new Set(), shots: new Map(), fired: [], firedAt: 0, hits: new Map(), splashed: new Set(), sams: new Set(), greeted: null, checked: null, tower: null, grounded: false, gearWasUp: false, mayday: null, bingo: null, armed: null, mud: new Map(), singers: new Set() });
 
 const DIGITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'niner'];
 const SMALL = [...DIGITS.slice(0, 9), 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
@@ -132,8 +138,19 @@ function linedUp(picture: Picture) {
 /** Your line of an exchange and the answer to it. */
 function exchange(call: Call, picture: Picture, setup: Setup): string | null {
   const me = meOf(picture);
-  if (!me || me.id !== call.ids[0]) return null;
   const mine = call.kind === 'mine';
+  if (call.step === 'mayday') {
+    if (mine) return `Mayday, mayday, mayday, ${setup.you}, ejecting.`;
+    const t = picture.tracks.get(call.ids[0]);
+    const at = !setup.hold && setup.bullseye && t && picture.jam === 0 ? ` bullseye ${position(setup.bullseye, t)},` : '';
+    return `${setup.you}, ${setup.us}, copy mayday,${at} search and rescue notified.`;
+  }
+  if (setup.hold || !me || me.id !== call.ids[0]) return null;
+  /** Your nearest base, told from where you are. */
+  const home = () => {
+    const [base] = [...(picture.bases ?? [])].sort((a, b) => miles(me, a) - miles(me, b));
+    return base && picture.jam === 0 ? `, home plate ${position(me, base)}` : '';
+  };
   const open = `${setup.you}, ${call.kind === 'tower' ? 'Tower' : setup.us},`;
   const to = (whom: string) => `${whom}, ${setup.you},`;
   switch (call.step) {
@@ -165,6 +182,18 @@ function exchange(call: Call, picture: Picture, setup: Setup): string | null {
     }
     case 'parked':
       return mine ? null : `${open} welcome back, taxi to parking.`;
+    case 'bingo':
+    case 'winchester':
+      return mine ? `${to(setup.us)} ${call.step}.` : `${open} copy ${call.step}, return to base${home()}.`;
+    case 'mud': {
+      const ping = picture.mud?.find((p) => p.id === call.ids[1]);
+      return ping ? (mine ? `${to(setup.us)} mud, ${heading(ping.bearing)}.` : `${open} copy mud, ${heading(ping.bearing)}.`) : null;
+    }
+    case 'singer': {
+      const t = picture.tracks.get(call.ids[1]);
+      if (!t || !picture.incoming.includes(t.id)) return null;
+      return mine ? `${to(setup.us)} singer${picture.jam ? '' : `, ${heading(bearing(me, t))}`}.` : `${open} copy singer.`;
+    }
     default:
       return null;
   }
@@ -175,8 +204,8 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
   const me = meOf(picture);
   const open = `${setup.you}, ${setup.us},`;
   if (call.kind === 'test') return `${open} radio check, how do you read?`;
-  if (setup.hold) return null;
   if (call.step) return exchange(call, picture, setup);
+  if (setup.hold) return null;
   if (call.kind === 'missile') {
     const t = picture.tracks.get(call.ids[0]);
     if (!me || !picture.incoming.includes(call.ids[0])) return null;
@@ -230,15 +259,24 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
 export function watch(memory: Memory, picture: Picture, setup: Setup, random = Math.random): Call[] {
   if (!picture.mission) return [];
   // Start over while held, so that spawning (again) brings a fresh picture, told from you.
+  // The mayday comes first: with the bullseye off, losing your aircraft holds everything else.
+  const mayday: Call[] = [];
+  if (picture.ejected !== undefined && memory.mayday !== picture.ejected) {
+    memory.mayday = picture.ejected;
+    if (!setup.off?.includes('mayday')) {
+      if (!setup.off?.includes('mine')) mayday.push({ kind: 'mine', ids: [picture.ejected], step: 'mayday' });
+      mayday.push({ kind: 'mayday', ids: [picture.ejected], step: 'mayday' });
+    }
+  }
   if (setup.hold) {
-    Object.assign(memory, newMemory());
-    return [];
+    Object.assign(memory, newMemory(), { mayday: memory.mayday });
+    return mayday;
   }
   // Another mission, or time running backwards: the game was restarted or a recording plays again.
   if (memory.mission !== picture.mission || picture.time < memory.time) Object.assign(memory, newMemory(picture.mission));
   memory.time = picture.time;
   const me = meOf(picture);
-  const calls: Call[] = [];
+  const calls: Call[] = [...mayday];
   for (const id of picture.incoming) {
     if (!memory.missiles.has(id)) calls.push({ kind: 'missile', ids: [id] });
     memory.missiles.add(id);
@@ -276,11 +314,38 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
   }
   if (splashed.length) calls.push({ kind: 'splash', ids: splashed });
 
+  // What you report yourself once airborne: fuel, weapons and what the warning receiver shows.
+  if (me && (picture.agl ?? Infinity) > AIRBORNE) {
+    const report = (kind: 'bingo' | 'winchester' | 'mud' | 'singer', ...ids: number[]) => {
+      if (!made(kind)) return;
+      if (made('mine')) calls.push({ kind: 'mine', ids: [me.id, ...ids], step: kind });
+      calls.push({ kind, ids: [me.id, ...ids], step: kind });
+    };
+    if (setup.bingo !== undefined && picture.fuel !== undefined) {
+      if (picture.fuel <= setup.bingo && memory.bingo !== me.id) report('bingo'), (memory.bingo = me.id);
+      // Refuelled: the next time counts again.
+      if (picture.fuel > setup.bingo + 0.1) memory.bingo = null;
+    }
+    if (picture.ammo !== undefined) {
+      if (picture.ammo > 0) memory.armed = me.id;
+      else if (memory.armed === me.id) report('winchester'), (memory.armed = null);
+    }
+    for (const ping of picture.mud ?? []) {
+      // Again only after it has been quiet for a minute.
+      if (picture.time - (memory.mud.get(ping.id) ?? -Infinity) > 60) report('mud', ping.id);
+      memory.mud.set(ping.id, picture.time);
+    }
+    for (const id of picture.singer ?? []) {
+      if (!memory.singers.has(id)) report('singer', id);
+      memory.singers.add(id);
+    }
+  }
+
   // Jammed positions are not to be trusted: wait with everything else, and warn again of what is still close afterwards.
   if (picture.jam > 0) {
     memory.threats.clear();
     memory.merged.clear();
-    return calls.filter((call) => made(call.kind));
+    return calls.filter((call) => made(call.kind)).sort((a, b) => rank(a) - rank(b));
   }
   // Spawning, taking off and coming home: your line and the answer. A new aircraft starts over.
   // A recording without the height counts as airborne.
@@ -369,5 +434,5 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
   // Forgotten, so it is called afresh should it come back; so is whatever left the scope altogether.
   for (const id of memory.known) if (!picture.tracks.has(id)) memory.known.delete(id), memory.threats.delete(id), memory.merged.delete(id);
   faded.forEach((t) => (memory.known.delete(t.id), memory.threats.delete(t.id), memory.merged.delete(t.id)));
-  return calls.filter((call) => made(call.kind)).sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind]);
+  return calls.filter((call) => made(call.kind)).sort((a, b) => rank(a) - rank(b));
 }
