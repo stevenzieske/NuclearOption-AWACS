@@ -4,8 +4,9 @@ import { aspect, bearing, braa, groups, isAir, type Picture, type Point, type Tr
 
 export type Kind = 'missile' | 'threat' | 'merged' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'test';
 export type Call = { kind: Kind; ids: number[] };
-/** bullseye null: every position is bra from you. off: calls not to make. every: the picture again after minutes ± spread. */
-export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number } };
+/** bullseye null: every position is bra from you. off: calls not to make. every: the picture again after minutes ± spread.
+ * hold: say nothing yet (bullseye off and not spawned, so there is nothing to measure from). */
+export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number }; hold?: boolean };
 /** started: the opening picture was called. pictured: mission time of the last one; roll: -1 to 1, where in the spread the next falls. */
 export type Memory = { mission: number; time: number; started: boolean; pictured: number; roll: number; known: Set<number>; threats: Set<number>; merged: Set<number>; missiles: Set<number> };
 
@@ -65,6 +66,7 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
   const me = meOf(picture);
   const open = `${setup.you}, ${setup.us},`;
   if (call.kind === 'test') return `${open} radio check, how do you read?`;
+  if (setup.hold) return null;
   if (call.kind === 'missile') {
     const t = picture.tracks.get(call.ids[0]);
     if (!me || !picture.incoming.includes(call.ids[0])) return null;
@@ -103,6 +105,11 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
 /** The calls the latest picture gives reason for. Each reason is reported once. */
 export function watch(memory: Memory, picture: Picture, setup: Setup, random = Math.random): Call[] {
   if (!picture.mission) return [];
+  // Start over while held, so that spawning (again) brings a fresh picture, told from you.
+  if (setup.hold) {
+    Object.assign(memory, newMemory());
+    return [];
+  }
   // Another mission, or time running backwards: the game was restarted or a recording plays again.
   if (memory.mission !== picture.mission || picture.time < memory.time) Object.assign(memory, newMemory(picture.mission));
   memory.time = picture.time;

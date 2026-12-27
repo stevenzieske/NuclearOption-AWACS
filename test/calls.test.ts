@@ -108,6 +108,19 @@ test('the voice can be tried at any time, jammed or not', () => {
   assert.equal(at(snap(0, [], { jam: 1 }), { kind: 'test', ids: [] }), 'Viper one one, Magic, radio check, how do you read?');
 });
 
+test('held until you spawn, then the picture comes from you', () => {
+  const held = { ...setup, hold: true };
+  assert.deepEqual(fly([snap(0, [foe()], { me: null })], held)[0], []);
+  assert.equal(at(snap(0, [foe()]), { kind: 'picture', ids: [] }, held), null);
+  let picture = newPicture();
+  const memory = newMemory();
+  picture = step(picture, snap(0, [foe()], { me: null }));
+  assert.deepEqual(watch(memory, picture, held), []);
+  picture = step(picture, snap(1, [foe()]));
+  const spawned = { ...setup, bullseye: null };
+  assert.match(watch(memory, picture, spawned).map((c) => say(c, picture, spawned)).join(), /picture, one group. Group one, bra /);
+});
+
 test('jammed, no position is told', () => {
   assert.deepEqual(fly([snap(0, []), snap(1, [foe({ z: 10 * NM })], { jam: 1 })])[1], []);
 });

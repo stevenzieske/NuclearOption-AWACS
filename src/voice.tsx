@@ -23,7 +23,7 @@ const CALLS: [Kind, string][] = [
 
 /** The controller: its settings menu and the calls it makes. */
 /** feed changes when the scope is cleared for another source: a recording, or live again. */
-export function Voice({ picture, feed, bullseye, token }: { picture: Picture; feed: number; bullseye: Setup['bullseye']; token: string }) {
+export function Voice({ picture, feed, bullseye, hold, token }: { picture: Picture; feed: number; bullseye: Setup['bullseye']; hold: boolean; token: string }) {
   const [on, setOn] = useState(false);
   const [voice, setVoice] = useStored('awacs.voice', 'mary');
   const [you, setYou] = useStored('awacs.you', 'Viper one one');
@@ -38,7 +38,7 @@ export function Voice({ picture, feed, bullseye, token }: { picture: Picture; fe
   const audio = useRef<AudioContext | null>(null);
   const last = useRef<AudioBuffer | null>(null);
   // What the queue reads when a call's turn comes, which may be after this render.
-  const setup: Setup = { you, us, bullseye, off, every };
+  const setup: Setup = { you, us, bullseye, off, every, hold };
   const now = useRef({ picture, setup, voice, token, levels, urgency });
   now.current = { picture, setup, voice, token, levels, urgency };
 

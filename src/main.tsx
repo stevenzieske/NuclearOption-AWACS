@@ -256,7 +256,7 @@ function App() {
             <input class="input" name="token" type="password" aria-label="Token" placeholder="Token" defaultValue={token} autocomplete="off" />
             <button class="btn btn-sm btn-primary">Connect</button>
           </form>
-          <Voice picture={picture} feed={feed} bullseye={eye} token={token} />
+          <Voice picture={picture} feed={feed} bullseye={eye} hold={!bulls && !me} token={token} />
           <section class="card">
             <h2 class="panel-title">Display</h2>
             <div class="checks">

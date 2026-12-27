@@ -47,7 +47,7 @@ Standard: APP-6 / MIL-STD-2525 air track symbols, the published NATO set. The ex
 - Background: the in-game map (`DynamicMap.mapImage`, sent by the mod once per mission, never stored in the repo), aligned to world coordinates, with pan and zoom. Dimmed so symbols stay readable, with a brightness control down to plain black.
 - Friend cyan, hostile red, neutral green. The game's map always shows type and side, so there are no unknown tracks.
 - Each track: symbol, velocity leader (distance flown in the next 15, 30 or 60 s, or off; 30 s by default), history dots, data block (track number or callsign, altitude in hundreds of feet, speed in knots, type).
-- Bullseye: a point you set by clicking, remembered per map (default: map centre). The game code has no "bullseye" text. It can be switched off (setting `awacs.bulls`): then the scope and the calls give every position as BRAA from your own aircraft, and no call says "bullseye". While you have no aircraft (not spawned) there is nothing to measure from, so both fall back to the bullseye.
+- Bullseye: a point you set by clicking, remembered per map (default: map centre). The game code has no "bullseye" text. It can be switched off (setting `awacs.bulls`): then the scope and the calls give every position as BRAA from your own aircraft, and no call says "bullseye". While you have no aircraft (not spawned) there is nothing to measure from: the scope falls back to the bullseye, and the controller stays silent until you spawn, then gives the picture.
 - Range rings and compass rose.
 - Groups bracketed with their count; your own aircraft marked apart.
 - Click a track to hook it: readout with BRAA from you and position from bullseye.
