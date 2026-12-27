@@ -21,8 +21,31 @@ if ! (exec 3<>/dev/tcp/127.0.0.1/42681) 2>/dev/null; then
   service=$!
 fi
 
+# A window of its own in front, where Firefox is the default browser; else whatever opens pages.
+open_scope() {
+  local page=$here/dist/index.html
+  if [[ $(host xdg-settings get default-web-browser 2>/dev/null) == *firefox* ]] && command -v firefox >/dev/null; then
+    # Started by the desktop, not by Steam: else Steam calls the game running until the browser closes.
+    host systemd-run --user --quiet --collect -- firefox --new-window "$page" 2>/dev/null || host firefox --new-window "$page" &
+  else
+    host xdg-open "$page" &
+  fi
+}
+
+# KDE only: a program may not raise itself on Wayland, the window manager has to. Done before the game's window appears.
+raise_scope() {
+  command -v qdbus6 >/dev/null || return 0
+  local script=${XDG_RUNTIME_DIR:-/tmp}/awacs-raise.js
+  echo 'for (const w of workspace.windowList()) if (w.caption.startsWith("AWACS")) workspace.activeWindow = w;' > "$script"
+  sleep "${AWACS_RAISE_AFTER:-3}"
+  host qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript awacs-raise
+  host qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$script" awacs-raise
+  host qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.start
+}
+
 if [[ -f $here/dist/index.html ]]; then
-  host xdg-open "$here/dist/index.html" &
+  open_scope
+  raise_scope >/dev/null 2>&1 &
 else
   echo "awacs: no dist/index.html, run pnpm build" >&2
 fi

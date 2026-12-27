@@ -4,8 +4,9 @@ uv run python serve.py                    from the voice folder; reads the token
 python3 serve.py --check                  needs nothing: tests the server with a tone in place of the model
 
 POST /<token> with JSON {"text", "voice", "kind"} answers with a WAV.
+With "play": true it answers at once and plays the sentence itself, for a page that is closing.
 """
-import base64, hmac, json, math, os, select, socket, sys, threading, time, urllib.request
+import base64, hmac, json, math, os, select, socket, subprocess, sys, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -16,7 +17,12 @@ VOICES = ("mary", "eve", "michael", "george")
 TOKEN_FILE = Path(os.environ.get("AWACS_TOKEN_FILE") or Path.home() / ".local/share/Steam/steamapps/common/Nuclear Option/BepInEx/config/NuclearOptionAwacs.token.txt")
 
 
-def handler(token, speak, port):
+def play(sound, volume):
+    """Through the computer's own output, with a touch of radio: the page that would have played it is gone."""
+    subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "-volume", str(volume), "-af", "highpass=f=300,lowpass=f=3000", "-i", "pipe:0"], input=sound, timeout=30, check=False)
+
+
+def handler(token, speak, port, play=play):
     lock = threading.Lock()  # one sentence at a time through the model
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
@@ -42,10 +48,18 @@ def handler(token, speak, port):
                     return self.answer(413)
                 ask = json.loads(self.rfile.read(length))
                 text, voice, kind = str(ask["text"]), str(ask["voice"]), str(ask["kind"])
+                aloud, volume = ask.get("play") is True, min(100, max(0, int(ask.get("volume", 80))))
             except (ValueError, KeyError, TypeError):
                 return self.answer(400)
             if voice not in VOICES or not 0 < len(text) <= 600:
                 return self.answer(400)
+            if aloud:
+                # A closing page does not wait, and its hanging up must not stop the sentence.
+                self.answer(204)
+                self.wfile.flush()
+                with lock:
+                    sound = speak(text, voice, kind, threading.Event())
+                return play(sound, volume)
             # The scope hangs up when something more urgent comes: stop then, so that call is not kept waiting.
             stop, done = threading.Event(), threading.Event()
 
@@ -91,9 +105,9 @@ def pocket():
     return speak
 
 
-def serve(token, speak, port=PORT):
+def serve(token, speak, port=PORT, play=play):
     server = ThreadingHTTPServer(("127.0.0.1", port), None)
-    server.RequestHandlerClass = handler(token, speak, server.server_port)
+    server.RequestHandlerClass = handler(token, speak, server.server_port, play)
     return server
 
 
@@ -106,7 +120,8 @@ def check():
             stopped.set()
         return tone
 
-    server = serve("secret", speak, 0)
+    played, heard = [], threading.Event()
+    server = serve("secret", speak, 0, lambda sound, volume: (played.append((sound, volume)), heard.set()))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}/"
 
@@ -125,6 +140,9 @@ def check():
     assert post(body={"text": "Hi", "voice": "someone", "kind": "x"})[0] == 400
     assert post(body={"text": "x" * 700, "voice": "eve", "kind": "x"})[0] == 400
     assert post(body=[1])[0] == 400
+    assert post(body={"text": "Bye", "voice": "eve", "kind": "new", "play": True, "volume": 500})[0] == 204
+    assert heard.wait(2) and played == [(tone, 100)]
+    assert post(path="wrong", body={"text": "Bye", "voice": "eve", "kind": "new", "play": True})[0] == 403
     # A caller that hangs up stops its sentence, and the next one does not wait for it.
     body = json.dumps({"text": "long", "voice": "eve", "kind": "new"})
     with socket.create_connection(("127.0.0.1", server.server_port)) as line:

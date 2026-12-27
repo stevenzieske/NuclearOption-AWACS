@@ -122,6 +122,32 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
     memory.current = newMemory();
     queue.current!.clear();
   }, [feed, picture.mission]);
+  // A closing page cannot play anything any more, so the voice service says the goodbye itself.
+  useEffect(() => {
+    const leave = () => {
+      const { setup, voice, token, levels } = now.current;
+      if (!station.current || setup.off?.includes('sunset')) return;
+      const text = say({ kind: 'sunset', ids: [] }, now.current.picture, setup);
+      navigator.sendBeacon(`http://127.0.0.1:${PORT}/${token}`, JSON.stringify({ text, voice, kind: 'sunset', play: true, volume: levels.volume }));
+    };
+    addEventListener('pagehide', leave);
+    return () => removeEventListener('pagehide', leave);
+  }, []);
+  // One controller at a time: a scope opened later takes the radio, so two pages never talk over each other.
+  const page = useRef(String(Math.random()));
+  useEffect(() => {
+    if (on) localStorage.setItem('awacs.speaker', page.current);
+  }, [on]);
+  useEffect(() => {
+    const taken = (e: StorageEvent) => {
+      if (e.key !== 'awacs.speaker' || e.newValue === page.current) return;
+      station.current = false;
+      queue.current!.clear();
+      setOn(false);
+    };
+    addEventListener('storage', taken);
+    return () => removeEventListener('storage', taken);
+  }, []);
   // Sunrise when the controller comes on station, sunset when it leaves: the voice stopped, or the mission over.
   const station = useRef(false);
   const flying = useRef(0);
