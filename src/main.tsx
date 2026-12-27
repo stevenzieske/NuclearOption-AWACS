@@ -6,6 +6,8 @@ import './app.css';
 import { connect, parseRecording, safeMap, type Event } from './link.ts';
 import { altitude, aspect, braa, degrees, distance, newPicture, speed, step, type MapPicture, type Picture, type Point, type Track } from './scope.ts';
 import { Scope, shows, type Show, type View } from './Scope.tsx';
+import { useStored } from './stored.ts';
+import { Voice } from './voice.tsx';
 
 const RANGES = [5, 10, 20, 40, 80];
 const VECTORS = [0, 15, 30, 60];
@@ -17,19 +19,6 @@ const SHOW: [keyof Show, string][] = [
   ['ground', 'Ground units'],
   ['buildings', 'Buildings'],
 ];
-
-/** State kept over a reload. */
-function useStored<T>(key: string, start: T) {
-  const [value, set] = useState<T>(() => {
-    try {
-      return (JSON.parse(localStorage.getItem(key) ?? 'null') as T | null) ?? start;
-    } catch {
-      return start;
-    }
-  });
-  useEffect(() => localStorage.setItem(key, JSON.stringify(value)), [key, value]);
-  return [value, set] as const;
-}
 
 function App() {
   const [theme, setTheme] = useStored('awacs.theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -246,6 +235,7 @@ function App() {
             <h2 class="panel-title">Hooked track</h2>
             {track ? <Readout track={track} me={me} eye={eye} metric={metric} jammed={jammed} /> : <p class="field-hint">Click a track on the scope or in the list.</p>}
           </section>
+          <Voice picture={picture} bullseye={eye} hooked={hooked} token={token} />
           <section class="card">
             <h2 class="panel-title">Display</h2>
             <div class="checks">

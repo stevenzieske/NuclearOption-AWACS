@@ -74,8 +74,8 @@ export function aspect(heading: number, target: Point, you: Point): 'hot' | 'fla
   return off <= 30 ? 'hot' : off <= 70 ? 'flank' : off <= 110 ? 'beam' : 'drag';
 }
 
-/** Aircraft of one side, each within 3 nm of another of the group; only groups of two or more. */
-export function groups<T extends Unit>(units: T[]): T[][] {
+/** Aircraft of one side, each within 3 nm of another of the group; `least` 1 also gives the lone ones. */
+export function groups<T extends Unit>(units: T[], least = 2): T[][] {
   const left = units.filter((u) => isAir(u) && u.side !== 'neutral' && u.seen);
   const found: T[][] = [];
   while (left.length) {
@@ -83,7 +83,7 @@ export function groups<T extends Unit>(units: T[]): T[][] {
     for (let i = 0; i < group.length; i++)
       for (let j = left.length - 1; j >= 0; j--)
         if (left[j].side === group[i].side && Math.hypot(left[j].x - group[i].x, left[j].z - group[i].z) <= 3 * NM) group.push(...left.splice(j, 1));
-    if (group.length > 1) found.push(group.sort((a, b) => a.id - b.id));
+    if (group.length >= least) found.push(group.sort((a, b) => a.id - b.id));
   }
   return found;
 }

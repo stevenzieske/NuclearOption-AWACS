@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { Call } from '../src/calls.ts';
+import { speaker } from '../src/speaker.ts';
+
+const call = (kind: Call['kind'], id = 1): Call => ({ kind, ids: [id] });
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+test('one at a time, most urgent first; a threat cuts in', async () => {
+  const log: string[] = [];
+  let done = () => {};
+  const s = speaker((c, signal) => {
+    log.push(c.kind);
+    signal.addEventListener('abort', () => log.push(`cut ${c.kind}`));
+    return new Promise<void>((resolve) => (done = resolve));
+  });
+  s.add([call('new')]);
+  s.add([call('faded'), call('merged'), call('merged')]);
+  assert.deepEqual(log, ['new']);
+  s.add([call('threat')]);
+  assert.deepEqual(log, ['new', 'cut new', 'threat']);
+  for (let i = 0; i < 3; i++) done(), await tick();
+  assert.deepEqual(log, ['new', 'cut new', 'threat', 'merged', 'faded']);
+});

@@ -1,6 +1,6 @@
 # Nuclear Option AWACS
 
-A live AWACS scope for [Nuclear Option](https://store.steampowered.com/app/2168680/) on a second screen. It shows only what your in-game map shows. `PLAN.md` has the design; the spoken controller is not built yet.
+A live AWACS scope for [Nuclear Option](https://store.steampowered.com/app/2168680/) on a second screen. It shows only what your in-game map shows. `PLAN.md` has the design; a spoken controller calls out what it shows.
 
 This is an unofficial community modification, not affiliated with or endorsed by Shockfront Studios.
 
@@ -21,6 +21,16 @@ Click a track to hook it, drag to pan, scroll to zoom. **Record** saves the sess
 
 The mod listens on `127.0.0.1:42680` only, reads the game and sends it nothing. The browser keeps the token for every page opened from disk, so another local HTML file could read your scope's data. Errors are in `<game>/BepInEx/LogOutput.log`; a game update can break it.
 
+## The controller's voice
+
+The scope speaks through a small service on this computer (Pocket TTS, on the CPU; needs `ffmpeg`).
+
+```bash
+cd voice && uv sync && uv run python serve.py
+```
+
+Then press **Start voice** on the scope. The controller calls the picture, new and pop-up groups, threats, merges, faded groups and missiles; **Picture**, **Bogey dope** and **Declare** ask for a call. It says only what the scope shows. A call takes about a quarter of its length to start.
+
 ## Develop
 
 ```bash
@@ -28,6 +38,7 @@ pnpm typecheck
 pnpm test
 pnpm build
 dotnet run --project test/mod-server   # the mod's server, without the game
+python3 voice/serve.py --check         # the voice server, without the model
 ```
 
 ## Voice test
