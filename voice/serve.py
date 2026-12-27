@@ -4,8 +4,8 @@ uv run python serve.py                    from the voice folder; reads the token
 python3 serve.py --check                  needs nothing: tests the server with a tone in place of the model
 
 POST /<token> with JSON {"text", "voice", "kind"} answers with a WAV.
-With "watch": <id> it keeps the connection open and plays the sentence itself once the caller is gone
-(a closed tab can play nothing), unless {"release": <id>} came first.
+With {"watch": <id>, "sound": <WAV in base64>} it keeps the connection open and plays that sound once the
+caller is gone (a closed tab can play nothing), unless {"release": <id>} came first.
 """
 import base64, hmac, json, math, os, select, socket, subprocess, sys, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,9 +18,9 @@ VOICES = ("mary", "eve", "michael", "george")
 TOKEN_FILE = Path(os.environ.get("AWACS_TOKEN_FILE") or Path.home() / ".local/share/Steam/steamapps/common/Nuclear Option/BepInEx/config/NuclearOptionAwacs.token.txt")
 
 
-def play(sound, volume):
-    """Through the computer's own output, with a touch of radio: the page that would have played it is gone."""
-    done = subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "error", "-volume", str(volume), "-af", "highpass=f=300,lowpass=f=3000", "-i", "pipe:0"], input=sound, timeout=30, check=False)
+def play(sound):
+    """Through the computer's own output: the page that would have played it is gone."""
+    done = subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "error", "-i", "pipe:0"], input=sound, timeout=30, check=False)
     # Under Steam this lands in logs/console-linux.txt: a goodbye nobody heard can be traced there.
     print(f"goodbye played, ffplay ended with {done.returncode}", flush=True)
 
@@ -48,21 +48,20 @@ def handler(token, speak, port, play=play):
                 return self.answer(403)
             try:
                 length = int(self.headers.get("Content-Length", 0))
-                if not 0 < length <= 4000:
+                if not 0 < length <= 2_000_000:  # a sound to hold is large; a sentence is checked below
                     return self.answer(413)
                 ask = json.loads(self.rfile.read(length))
                 if "release" in ask:
                     if watching[0] == str(ask["release"]):
                         watching[0] = None
                     return self.answer(204)
+                if "watch" in ask:
+                    return self.watch(str(ask["watch"]), base64.b64decode(str(ask["sound"]), validate=True))
                 text, voice, kind = str(ask["text"]), str(ask["voice"]), str(ask["kind"])
-                page, volume = str(ask.get("watch", "")), min(100, max(0, int(ask.get("volume", 80))))
             except (ValueError, KeyError, TypeError):
                 return self.answer(400)
             if voice not in VOICES or not 0 < len(text) <= 600:
                 return self.answer(400)
-            if page:
-                return self.watch(page, text, voice, kind, volume)
             # The scope hangs up when something more urgent comes: stop then, so that call is not kept waiting.
             stop, done = threading.Event(), threading.Event()
 
@@ -84,7 +83,7 @@ def handler(token, speak, port, play=play):
                 return
             self.answer(200, sound, "audio/wav")
 
-        def watch(self, page, text, voice, kind, volume):
+        def watch(self, page, sound):
             watching[0] = page
             # No length, so the caller's request stays open until one side goes.
             self.send_response(200)
@@ -101,9 +100,7 @@ def handler(token, speak, port, play=play):
                 return
             watching[0] = None
             print("the scope is gone: saying goodbye", flush=True)
-            with lock:
-                sound = speak(text, voice, kind, threading.Event())
-            play(sound, volume)
+            play(sound)
 
         def log_message(self, *args):  # the path holds the token
             pass
@@ -145,7 +142,7 @@ def check():
         return tone
 
     played, heard = [], threading.Event()
-    server = serve("secret", speak, 0, lambda sound, volume: (played.append((sound, volume)), heard.set()))
+    server = serve("secret", speak, 0, lambda sound: (played.append(sound), heard.set()))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}/"
 
@@ -165,7 +162,7 @@ def check():
     assert post(body={"text": "x" * 700, "voice": "eve", "kind": "x"})[0] == 400
     assert post(body=[1])[0] == 400
     def watch(page):
-        body = json.dumps({"text": "Bye", "voice": "eve", "kind": "sunset", "watch": page, "volume": 500})
+        body = json.dumps({"watch": page, "sound": base64.b64encode(tone).decode()})
         line = socket.create_connection(("127.0.0.1", server.server_port))
         line.sendall(f"POST /secret HTTP/1.1\r\nHost: 127.0.0.1:{server.server_port}\r\nOrigin: null\r\nContent-Length: {len(body)}\r\n\r\n{body}".encode())
         assert line.recv(100).startswith(b"HTTP/1.0 200")
@@ -177,7 +174,7 @@ def check():
     assert not heard.wait(0.6)
     with watch("b"):
         assert post(body={"release": "a"})[0] == 204 and not heard.wait(0.6)
-    assert heard.wait(2) and played == [(tone, 100)]
+    assert heard.wait(2) and played == [tone]
     # A caller that hangs up stops its sentence, and the next one does not wait for it.
     body = json.dumps({"text": "long", "voice": "eve", "kind": "new"})
     with socket.create_connection(("127.0.0.1", server.server_port)) as line:

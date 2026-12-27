@@ -26,7 +26,7 @@ function noise(ctx: BaseAudioContext, seconds: number, rumble = false) {
  * Plays one transmission and resolves when the call is over, or the signal stops it.
  * `other` is an earlier call, heard muffled as a colleague talking behind the controller.
  */
-export function transmit(ctx: AudioContext, voice: AudioBuffer, other: AudioBuffer | null, levels: Levels, signal: AbortSignal): Promise<void> {
+export function transmit(ctx: BaseAudioContext, voice: AudioBuffer, other: AudioBuffer | null, levels: Levels, signal: AbortSignal): Promise<void> {
   const master = new GainNode(ctx, { gain: levels.volume / 100 });
   master.connect(ctx.destination);
   const at = ctx.currentTime + 0.02;
@@ -67,4 +67,24 @@ export function transmit(ctx: AudioContext, voice: AudioBuffer, other: AudioBuff
     signal.addEventListener('abort', finish, { once: true });
     call.onended = () => setTimeout(finish, 300);
   });
+}
+
+/** A transmission as a 16-bit WAV in base64, radio effects and volume included, for someone else to play later. */
+export async function record(voice: AudioBuffer, other: AudioBuffer | null, levels: Levels): Promise<string> {
+  const ctx = new OfflineAudioContext(1, Math.ceil((voice.duration + 0.5) * voice.sampleRate), voice.sampleRate);
+  void transmit(ctx, voice, other, levels, new AbortController().signal);
+  const samples = (await ctx.startRendering()).getChannelData(0);
+  const wav = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  const text = (at: number, s: string) => [...s].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF');
+  wav.setUint32(4, 36 + samples.length * 2, true);
+  text(8, 'WAVEfmt ');
+  // PCM, one channel.
+  [16, 0x10001, ctx.sampleRate, ctx.sampleRate * 2, 0x100002].forEach((n, i) => wav.setUint32(16 + i * 4, n, true));
+  text(36, 'data');
+  wav.setUint32(40, samples.length * 2, true);
+  samples.forEach((s, i) => wav.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 32767, true));
+  let binary = '';
+  for (const byte of new Uint8Array(wav.buffer)) binary += String.fromCharCode(byte);
+  return btoa(binary);
 }

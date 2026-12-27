@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { newMemory, say, watch, type Call, type Kind, type Setup } from './calls.ts';
-import { LEVELS, SOUNDS, transmit, type Levels } from './radio.ts';
+import { LEVELS, record, SOUNDS, transmit, type Levels } from './radio.ts';
 import type { Picture } from './scope.ts';
 import { speaker, retry } from './speaker.ts';
 import { useStored } from './stored.ts';
@@ -157,23 +157,31 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
       if (station.current) announce('sunset');
     } else if (!station.current) announce('sunrise');
   }, [on, picture.mission]);
-  // A closed tab can play nothing, so while on station the page holds a line to the voice service,
-  // which says sunset itself when the line drops. Leaving station on purpose releases it first.
+  // A closed tab can play nothing, so while on station the page makes the sunset in advance, hands it to the
+  // voice service and holds a line there: the service plays it when the line drops. Leaving on purpose releases it.
   useEffect(() => {
-    if (!onStation || !token || setup.off?.includes('sunset')) return;
+    const context = audio.current;
+    if (!onStation || !context || !token || setup.off?.includes('sunset')) return;
     const id = String(Math.random());
     const url = `http://127.0.0.1:${PORT}/${token}`;
     const line = new AbortController();
-    const text = say({ kind: 'sunset', ids: [] }, now.current.picture, setup);
-    const body = JSON.stringify({ text, voice, kind: 'sunset', watch: id, volume: levels.volume });
-    void retry(() => fetch(url, { method: 'POST', body, signal: line.signal }), line.signal)
-      .then((reply) => reply.text())
-      .catch(() => {});
-    return () =>
+    let over = false;
+    const post = (body: object) => fetch(url, { method: 'POST', body: JSON.stringify(body), signal: line.signal });
+    const hold = async () => {
+      const text = say({ kind: 'sunset', ids: [] }, now.current.picture, setup);
+      const reply = await retry(() => post({ text, voice, kind: 'sunset' }), line.signal);
+      if (!reply.ok) return;
+      const sound = await record(await context.decodeAudioData(await reply.arrayBuffer()), last.current, levels);
+      if (!over) await (await post({ watch: id, sound })).text();
+    };
+    void hold().catch(() => {});
+    return () => {
+      over = true;
       void fetch(url, { method: 'POST', body: JSON.stringify({ release: id }) })
         .catch(() => {})
         .finally(() => line.abort());
-  }, [onStation, token, voice, levels.volume, setup.us, setup.off?.includes('sunset')]);
+    };
+  }, [onStation, token, voice, JSON.stringify(levels), setup.us, setup.off?.includes('sunset')]);
   useEffect(() => {
     if (on && picture.mission) queue.current!.add(watch(memory.current, picture, setup));
   }, [picture, on]);
