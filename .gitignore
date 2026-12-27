@@ -4,3 +4,5 @@ obj/
 *.token.txt
 *.log
 *.png
+node_modules/
+dist/

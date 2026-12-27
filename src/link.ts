@@ -1,0 +1,29 @@
+import type { MapPicture, Snapshot } from './scope.ts';
+
+export type Event = { at: number; e: 'map'; d: MapPicture | null } | { at: number; e: 'state'; d: Snapshot | null };
+
+export const PORT = 42680;
+
+/** A recording is a file of the user's choice: never let it make the page load something from elsewhere. */
+export const safeMap = (map: MapPicture | null) => (map?.image.startsWith('data:image/') ? map : null);
+
+export function parseRecording(text: string): Event[] {
+  return text.split('\n').flatMap((line) => {
+    try {
+      const event = JSON.parse(line) as Event;
+      return event.e === 'map' || event.e === 'state' ? [event] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** Listens to the mod; `open` says whether the connection stands. Returns a function that closes it. */
+export function connect(token: string, on: (event: Event) => void, open: (up: boolean) => void): () => void {
+  const source = new EventSource(`http://127.0.0.1:${PORT}/${encodeURIComponent(token)}`);
+  for (const e of ['map', 'state'] as const)
+    source.addEventListener(e, (message) => on({ at: Date.now(), e, d: JSON.parse((message as MessageEvent<string>).data) }));
+  source.onopen = () => open(true);
+  source.onerror = () => open(false);
+  return () => source.close();
+}

@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Checks the mod's server without the game: run this project from the repo root. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../mod/Report.cs" />
+    <Compile Include="../../mod/Server.cs" />
   </ItemGroup>
 </Project>

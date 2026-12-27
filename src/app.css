@@ -1,0 +1,47 @@
+/* Layout and the scope. Controls come from ds/bundle.css. */
+html, body, #app { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif); font-size: 14px; word-spacing: .12em; }
+.shell { display: flex; flex-direction: column; height: 100dvh; }
+.topbar, .statusbar { flex: none; }
+.topbar { overflow-x: auto; }
+.statusbar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Fixed widths, so a changing text does not push the next one. */
+.statusbar span:nth-child(1) { width: 18em; }
+.statusbar span:nth-child(2) { width: 22em; }
+.spacer { flex: 1; }
+.body { flex: 1; display: flex; min-height: 0; }
+main { flex: 1; min-width: 0; position: relative; }
+aside { width: 300px; flex: none; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); box-sizing: border-box; border-left: 1px solid var(--border); background: var(--surface); min-height: 0; overflow: auto; }
+aside form { display: flex; gap: var(--space-2); }
+aside form .input { flex: 1; }
+.card { display: flex; flex-direction: column; gap: var(--space-2); background: var(--bg); }
+.panel-title { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin: 0; }
+.hooked { height: 19rem; flex: none; box-sizing: border-box; overflow: auto; }
+.hooked strong { white-space: normal; text-align: right; }
+.checks { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); }
+.segmented { display: flex; align-items: center; gap: 2px; }
+.segmented .btn { min-width: 3.6em; font-variant-numeric: tabular-nums; }
+.segmented .field-hint { min-width: 1.6em; }
+.segmented [aria-pressed='true'], .btn[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); }
+.record { min-width: 10.5em; }
+.play { min-width: 5.5em; }
+/* Holds the hidden input, which would otherwise widen the page on a phone. */
+.file { position: relative; }
+.file:focus-within { outline: 2px solid var(--accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.num { font-variant-numeric: tabular-nums; }
+.list li { align-items: baseline; }
+.list li.lost { opacity: .5; }
+.list .link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; text-decoration: none; }
+.list .link[aria-current='true'] { font-weight: 700; text-decoration: underline; }
+.notes p { margin: 0; }
+/* The bar wraps before it would scroll. */
+@media (max-width: 1100px) {
+  .topbar { flex-wrap: wrap; height: auto; padding-block: var(--space-2); }
+  .spacer { display: none; }
+}
+@media (max-width: 700px) {
+  .body { flex-direction: column; }
+  main { flex: none; height: 60%; }
+  aside { width: 100%; flex: 1; border-left: 0; border-top: 1px solid var(--border); }
+}

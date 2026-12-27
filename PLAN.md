@@ -35,7 +35,7 @@ The rule is what the in-game map shows. The mod is the only place that filters: 
 - Lost tracks: the database seems to keep an entry until the unit dies or changes side. So `FADED`, reacquire and dropping a track go by `Observed()` and age. A removed entry is never called and never vanishes at once, or you would learn of a kill you did not see.
 - Missiles: those with a map icon, plus `MissileWarning.knownMissiles` of your aircraft, which the map draws at their true position. Skip dismounted pilots when the map hides them.
 - Joining a server late, the server's spot times are ahead of your clock: ages come out negative and `Observed()` stays true for a while, as on the map. Age and fade logic must handle that.
-- Jamming: while `CombatHUD.jamAccumulation > 0` the map scatters its icons. Send the value; the scope degrades and holds position calls.
+- Jamming: while `CombatHUD.jamAccumulation > 0` the map scatters its icons. Send the value; the scope scatters its symbols as far as the map does, withholds bearings, ranges, speeds and groups, and later holds position calls.
 - Test: a recorded snapshot, and a side-by-side check with the in-game map with radar on, off and jammed. Repeat it after each game update.
 
 These come from reading the installed `Assembly-CSharp.dll`, not from running the game.

@@ -1,25 +1,34 @@
 # Nuclear Option AWACS
 
-A live AWACS scope and spoken controller for [Nuclear Option](https://store.steampowered.com/app/2168680/). `PLAN.md` has the design. So far only the spike exists: a read-only test mod that writes down what your faction knows.
+A live AWACS scope for [Nuclear Option](https://store.steampowered.com/app/2168680/) on a second screen. It shows only what your in-game map shows. `PLAN.md` has the design; the spoken controller is not built yet.
 
 This is an unofficial community modification, not affiliated with or endorsed by Shockfront Studios.
 
-## Build and install
+## Install the mod
 
 1. Unpack BepInEx 5 (Windows x64) into the game folder.
 2. On Linux, set the game's Steam launch option to `WINEDLLOVERRIDES="winhttp=n,b" %command%`.
 3. `dotnet build -c Release mod`
 4. Copy `mod/bin/Release/netstandard2.1/NuclearOptionAwacs.dll` to `<game>/BepInEx/plugins/`.
 
-`dotnet run --project test/Check` checks the parts that need no game.
+## Open the scope
 
-## Try the spike
+1. `pnpm install && pnpm build`
+2. Open `dist/index.html` in a browser on the second screen.
+3. Start the game once, then paste the content of `<game>/BepInEx/config/NuclearOptionAwacs.token.txt` into the token field and press **Connect**.
 
-Fly a mission. In `<game>/BepInEx/`:
+Click a track to hook it, drag to pan, scroll to zoom. **Record** saves the session to a `.jsonl` file that **Open recording** plays back without the game.
 
-- `awacs-spike.log`: once a second, every unit your in-game map should show, with bearing and range from you. Overwritten at each game start.
-- `awacs-map.png`: the in-game map picture.
-- `LogOutput.log`: errors, after a game update for example.
+The mod listens on `127.0.0.1:42680` only, reads the game and sends it nothing. The browser keeps the token for every page opened from disk, so another local HTML file could read your scope's data. Errors are in `<game>/BepInEx/LogOutput.log`; a game update can break it.
+
+## Develop
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm build
+dotnet run --project test/mod-server   # the mod's server, without the game
+```
 
 ## Uninstall
 

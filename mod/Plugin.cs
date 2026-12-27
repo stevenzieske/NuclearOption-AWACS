@@ -1,87 +1,121 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
+using System.Security.Cryptography;
 using BepInEx;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
-using UnityEngine.UI;
 using Image = UnityEngine.UI.Image;
 
 namespace NuclearOptionAwacs;
 
 /// <summary>
-/// Spike: writes what your faction knows once a second to BepInEx/awacs-spike.log and the map picture once per map
-/// to BepInEx/awacs-map.png. Reads only. Unofficial community modification, not affiliated with Shockfront Studios.
+/// Streams what your faction knows to the scope page on this computer. Reads only.
+/// Unofficial community modification, not affiliated with Shockfront Studios.
 /// </summary>
-[BepInPlugin("de.stevenzieske.nuclearoption.awacs", "Nuclear Option AWACS spike", "0.1.0")]
+[BepInPlugin("de.stevenzieske.nuclearoption.awacs", "Nuclear Option AWACS", "0.1.0")]
 public class Plugin : BaseUnityPlugin
 {
-    private StreamWriter log;
+    private readonly Dictionary<Unit, bool> rotors = new Dictionary<Unit, bool>();
+    private Server server;
     private FactionHQ side;
-    private Sprite savedMap;
+    private Sprite sentMap;
+    private int mission;
     private float next;
     private string lastError;
 
     private void Awake()
     {
-        log = new StreamWriter(Path.Combine(Paths.BepInExRootPath, "awacs-spike.log"), false) { AutoFlush = true };
-        Logger.LogInfo("loaded");
-    }
-
-    private void OnDestroy() => log?.Dispose();
-
-    private void Update()
-    {
-        if (Time.unscaledTime < next) return;
-        next = Time.unscaledTime + 1;
         try
         {
-            SaveMap();
-            Dump();
+            server = new Server(Token());
+            server.Start();
+            Logger.LogInfo("streaming on 127.0.0.1:42680; the token is in BepInEx/config/NuclearOptionAwacs.token.txt");
         }
         catch (Exception e)
         {
-            // A game update can break a read; say it once instead of every second.
+            server = null;
+            Logger.LogError("cannot start the stream: " + e);
+        }
+    }
+
+    private void OnDestroy() => server?.Stop();
+
+    private string Token()
+    {
+        var path = Path.Combine(Paths.ConfigPath, "NuclearOptionAwacs.token.txt");
+        // An empty or broken file would open the server to any path, so only a whole token is reused.
+        var saved = File.Exists(path) ? File.ReadAllText(path).Trim() : "";
+        if (saved.Length == 48) return saved;
+        var bytes = new byte[24];
+        using (var random = RandomNumberGenerator.Create()) random.GetBytes(bytes);
+        var token = BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
+        File.WriteAllText(path, token);
+        return token;
+    }
+
+    private void Update()
+    {
+        if (server == null || Time.unscaledTime < next) return;
+        next = Time.unscaledTime + 0.5f;
+        try
+        {
+            if (!GameManager.GetLocalHQ(out var hq))
+            {
+                // Not ==: a destroyed FactionHQ equals null in Unity, and the page must still hear that the mission ended.
+                if (ReferenceEquals(side, null)) return;
+                side = null;
+                sentMap = null;
+                rotors.Clear();
+                server.Publish("map", "null", true);
+                server.Publish("state", "null", true);
+                return;
+            }
+            if (hq != side)
+            {
+                side = hq;
+                sentMap = null;
+                rotors.Clear();
+                mission++;
+            }
+            SendMap();
+            SendState(hq);
+        }
+        catch (Exception e)
+        {
+            // A game update can break a read; say it once instead of twice a second.
             if (e.ToString() != lastError) Logger.LogError(lastError = e.ToString());
         }
     }
 
-    private void Dump()
+    private void SendState(FactionHQ hq)
     {
-        if (!GameManager.GetLocalHQ(out var hq))
-        {
-            side = null;
-            return;
-        }
-        if (hq != side)
-        {
-            side = hq;
-            log.WriteLine("== new side or mission");
-        }
-
-        (float X, float Z)? own = null;
+        var units = new JArray();
+        var targets = new JArray();
+        var incoming = new JArray();
+        uint? me = null;
+        var missiles = new List<Missile>();
         var hud = SceneSingleton<CombatHUD>.i;
-        var text = new StringBuilder();
-        var warned = "";
-        var incoming = new List<Missile>();
+
         if (GameManager.GetLocalAircraft(out var aircraft) && aircraft != null && !aircraft.disabled)
         {
-            var at = aircraft.GlobalPosition();
-            own = (at.x, at.z);
+            me = aircraft.persistentID.Id;
             var warning = aircraft.GetMissileWarningSystem();
             if (warning != null)
                 foreach (var missile in warning.knownMissiles)
                     if (missile != null)
                     {
-                        warned += " " + missile.persistentID;
-                        incoming.Add(missile);
+                        missiles.Add(missile);
+                        incoming.Add(missile.persistentID.Id);
                     }
+            if (hud != null)
+                foreach (var target in hud.TargetList)
+                    if (target != null) targets.Add(target.persistentID.Id);
         }
-        text.AppendLine($"== {DateTime.Now:HH:mm:ss} jam {(hud != null ? hud.jamAccumulation : 0):0.00} missiles at you:{warned}");
 
         foreach (var id in hq.factionUnits)
             if (UnitRegistry.TryGetUnit(id, out var unit) && OnMap(unit))
-                Add(text, "own", unit, unit.GlobalPosition(), true, 0, own);
+                units.Add(Describe(unit, "own", unit.GlobalPosition(), true, 0));
 
         foreach (var entry in hq.trackingDatabase)
         {
@@ -89,28 +123,60 @@ public class Plugin : BaseUnityPlugin
             var track = entry.Value;
             var observed = track.Observed();
             // Never GetPosition(): it writes the game's track.
-            Add(text, unit.NetworkHQ == null ? "neutral" : "hostile", unit, observed ? unit.GlobalPosition() : track.lastKnownPosition, observed,
-                Time.timeSinceLevelLoad - track.lastSpottedTime, own);
+            units.Add(Describe(unit, unit.NetworkHQ == null ? "neutral" : "hostile",
+                observed ? unit.GlobalPosition() : track.lastKnownPosition, observed, Time.timeSinceLevelLoad - track.lastSpottedTime));
         }
+
         // The map also draws missiles coming at you that have no track, at their true position.
-        foreach (var missile in incoming)
+        foreach (var missile in missiles)
             if (OnMap(missile) && !hq.factionUnits.Contains(missile.persistentID) && !hq.trackingDatabase.ContainsKey(missile.persistentID))
-                Add(text, "incoming", missile, missile.GlobalPosition(), true, 0, own);
-        log.Write(text.ToString());
+                units.Add(Describe(missile, "hostile", missile.GlobalPosition(), true, 0));
+
+        server.Publish("state", new JObject
+        {
+            ["mission"] = mission,
+            ["time"] = Math.Round(Time.timeSinceLevelLoad, 2),
+            ["jam"] = hud != null ? Math.Round(hud.jamAccumulation, 2) : 0,
+            ["me"] = me,
+            ["targets"] = targets,
+            ["incoming"] = incoming,
+            ["units"] = units,
+        }.ToString(Newtonsoft.Json.Formatting.None), true);
     }
 
     private static bool OnMap(Unit unit) => unit != null && !unit.disabled && unit.definition.mapIconSize > 0
         && !(unit is PilotDismounted && SceneSingleton<MapOptions>.i != null && !SceneSingleton<MapOptions>.i.showPilotIcons);
 
-    private static void Add(StringBuilder text, string label, Unit unit, GlobalPosition at, bool observed, float age, (float X, float Z)? own) =>
-        text.AppendLine(Report.Line(label, unit.persistentID.ToString(), unit.definition.unitName, at.x, at.y, at.z, observed, age, own));
+    private JObject Describe(Unit unit, string side, GlobalPosition at, bool seen, float age) => new JObject
+    {
+        ["id"] = unit.persistentID.Id,
+        ["side"] = side,
+        ["kind"] = Kind(unit),
+        ["name"] = unit.definition.unitName,
+        ["x"] = Math.Round(at.x),
+        ["z"] = Math.Round(at.z),
+        ["alt"] = Math.Round(at.y),
+        ["seen"] = seen,
+        ["age"] = Math.Round(age, 1),
+    };
 
-    private void SaveMap()
+    private string Kind(Unit unit)
+    {
+        if (unit is Missile) return "missile";
+        if (unit is Ship) return "ship";
+        if (unit is GroundVehicle) return "vehicle";
+        if (unit is Building) return "building";
+        if (!(unit is Aircraft)) return "other";
+        if (!rotors.TryGetValue(unit, out var rotor)) rotors[unit] = rotor = unit.GetComponentInChildren<RotorShaft>() != null;
+        return rotor ? "heli" : "air";
+    }
+
+    private void SendMap()
     {
         var map = SceneSingleton<DynamicMap>.i;
         if (map == null || map.mapImage == null) return;
         var image = map.mapImage.GetComponent<Image>();
-        if (image == null || image.sprite == null || image.sprite == savedMap) return;
+        if (image == null || image.sprite == null || image.sprite == sentMap) return;
         var sprite = image.sprite;
 
         // The game's texture is not readable, so copy it through the GPU.
@@ -124,12 +190,18 @@ public class Plugin : BaseUnityPlugin
         copy.ReadPixels(rect, 0, 0);
         RenderTexture.active = before;
         RenderTexture.ReleaseTemporary(target);
-        File.WriteAllBytes(Path.Combine(Paths.BepInExRootPath, "awacs-map.png"), copy.EncodeToPNG());
+        var jpg = copy.EncodeToJPG(80);
         Destroy(copy);
-        savedMap = sprite;
+        sentMap = sprite;
 
         // The inverse of the game's own DynamicMap.LoadMapImage: the picture is centred on x 0, z 0.
         var size = image.rectTransform.sizeDelta * (81920f / 900f);
-        log.WriteLine($"== map {(int)rect.width}x{(int)rect.height}px covers {size.x:0} x {size.y:0} m");
+        server.Publish("map", new JObject
+        {
+            ["name"] = sprite.name,
+            ["width"] = Math.Round(size.x),
+            ["height"] = Math.Round(size.y),
+            ["image"] = "data:image/jpeg;base64," + Convert.ToBase64String(jpg),
+        }.ToString(Newtonsoft.Json.Formatting.None), true);
     }
 }

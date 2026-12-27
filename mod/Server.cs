@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+
+namespace NuclearOptionAwacs;
+
+// Read-only server-sent events on 127.0.0.1:42680. Origin "null" also fits a sandboxed frame on a website,
+// so the path must carry the token the mod wrote to the game folder.
+public class Server
+{
+    private const int MaxClients = 4;
+    private readonly List<TcpClient> clients = new List<TcpClient>();
+    private TcpListener listener;
+
+    private readonly int port;
+    private readonly string token;
+    // Sent to every page that connects later, by event name: the map picture and the latest state.
+    private readonly Dictionary<string, byte[]> kept = new Dictionary<string, byte[]>();
+
+    public Server(string token, int port = 42680) => (this.token, this.port) = (token, port);
+
+    public void Start()
+    {
+        listener = new TcpListener(IPAddress.Loopback, port);
+        listener.Start();
+        new Thread(Accept) { IsBackground = true }.Start();
+    }
+
+    public void Stop()
+    {
+        listener?.Stop();
+        lock (clients)
+        {
+            foreach (var client in clients) client.Close();
+            clients.Clear();
+        }
+    }
+
+    // shortcut: writes on the calling (game) thread; a stalled page costs up to 1 s once, then is dropped. Queue if it hitches.
+    /// <summary>Sends an event. An empty name is a plain message; keep replaces what late pages are told.</summary>
+    public void Publish(string name, string data, bool keep = false)
+    {
+        var bytes = Encoding.UTF8.GetBytes((name == "" ? "" : "event: " + name + "\n") + "data: " + data.Replace('\r', ' ').Replace('\n', ' ') + "\n\n");
+        lock (clients)
+        {
+            if (keep) kept[name] = bytes;
+            for (var i = clients.Count - 1; i >= 0; i--)
+            {
+                try { clients[i].GetStream().Write(bytes, 0, bytes.Length); }
+                catch (Exception) { clients[i].Close(); clients.RemoveAt(i); }
+            }
+        }
+    }
+
+    private void Accept()
+    {
+        while (true)
+        {
+            TcpClient client;
+            try { client = listener.AcceptTcpClient(); }
+            catch (Exception) { return; }
+            try { Greet(client); }
+            catch (Exception) { client.Close(); }
+        }
+    }
+
+    private void Greet(TcpClient client)
+    {
+        client.ReceiveTimeout = client.SendTimeout = 1000;
+        var stream = client.GetStream();
+        // A fixed buffer and a deadline: a client can neither fill memory nor hold up the others.
+        var buffer = new byte[8192];
+        var length = 0;
+        var clock = Stopwatch.StartNew();
+        var request = "";
+        while (!request.Contains("\r\n\r\n"))
+        {
+            var read = length < buffer.Length && clock.ElapsedMilliseconds < 2000 ? stream.Read(buffer, length, buffer.Length - length) : 0;
+            if (read == 0) { client.Close(); return; }
+            request = Encoding.ASCII.GetString(buffer, 0, length += read);
+        }
+        string origin = null, host = null;
+        var path = request.StartsWith("GET /" + token + " ", StringComparison.Ordinal);
+        foreach (var line in request.Split('\n'))
+        {
+            if (line.StartsWith("Origin:", StringComparison.OrdinalIgnoreCase)) origin = line.Substring(7).Trim();
+            if (line.StartsWith("Host:", StringComparison.OrdinalIgnoreCase)) host = line.Substring(5).Trim();
+        }
+        // The Host check stops DNS rebinding.
+        var allowed = path && origin == "null" && (host == "127.0.0.1:" + port || host == "localhost:" + port);
+        lock (clients)
+        {
+            // A page that left is otherwise noticed only by a failing write, and in the menu nothing is written.
+            for (var i = clients.Count - 1; i >= 0; i--)
+                if (clients[i].Client.Poll(0, SelectMode.SelectRead) && clients[i].Available == 0) { clients[i].Close(); clients.RemoveAt(i); }
+            allowed = allowed && clients.Count < MaxClients;
+            var head = allowed
+                ? "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: null\r\n\r\n"
+                : "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            var bytes = Encoding.ASCII.GetBytes(head);
+            stream.Write(bytes, 0, bytes.Length);
+            if (allowed) foreach (var last in kept.Values) stream.Write(last, 0, last.Length);
+            if (allowed) clients.Add(client);
+            else client.Close();
+        }
+    }
+}

@@ -1,0 +1,317 @@
+import { render } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import './ds/tokens.css';
+import './ds/bundle.css';
+import './app.css';
+import { connect, parseRecording, safeMap, type Event } from './link.ts';
+import { altitude, aspect, braa, degrees, distance, newPicture, speed, step, type MapPicture, type Picture, type Point, type Track } from './scope.ts';
+import { Scope, shows, type Show, type View } from './Scope.tsx';
+
+const RANGES = [5, 10, 20, 40, 80];
+const SHOW: [keyof Show, string][] = [
+  ['blocks', 'Data blocks'],
+  ['groups', 'Groups'],
+  ['rings', 'Range rings'],
+  ['neutral', 'Neutrals'],
+  ['ground', 'Ground units'],
+  ['buildings', 'Buildings'],
+];
+
+/** State kept over a reload. */
+function useStored<T>(key: string, start: T) {
+  const [value, set] = useState<T>(() => {
+    try {
+      return (JSON.parse(localStorage.getItem(key) ?? 'null') as T | null) ?? start;
+    } catch {
+      return start;
+    }
+  });
+  useEffect(() => localStorage.setItem(key, JSON.stringify(value)), [key, value]);
+  return [value, set] as const;
+}
+
+function App() {
+  const [theme, setTheme] = useStored('awacs.theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const [token, setToken] = useStored('awacs.token', '');
+  const [metric, setMetric] = useStored('awacs.metric', false);
+  const [brightness, setBrightness] = useStored('awacs.brightness', 0.45);
+  const [show, setShow] = useStored<Show>('awacs.show', { blocks: true, groups: true, rings: true, neutral: false, ground: false, buildings: false });
+  const [eyes, setEyes] = useStored<Record<string, Point>>('awacs.bullseye', {});
+  const [view, setView] = useState<View>({ x: 0, z: 0, range: 20, follow: true });
+  const [picture, setPicture] = useState<Picture>(newPicture);
+  const [map, setMap] = useState<MapPicture | null>(null);
+  const [mission, setMission] = useState(false);
+  const [up, setUp] = useState(false);
+  const [hooked, setHooked] = useState<number | null>(null);
+  const [setting, setSetting] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [replay, setReplay] = useState<{ name: string; events: Event[]; next: number; playing: boolean } | null>(null);
+  const [problem, setProblem] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const record = useRef<Event[] | null>(null);
+  const latest = useRef<{ map?: Event; state?: Event }>({});
+  const replaying = useRef(false);
+  const shownMission = useRef(0);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  const apply = (event: Event) => {
+    if (event.e === 'map') return setMap(safeMap(event.d));
+    const snap = event.d;
+    setMission(snap !== null);
+    // Track numbers start again with every mission.
+    if ((snap?.mission ?? 0) !== shownMission.current) setHooked(null);
+    shownMission.current = snap?.mission ?? 0;
+    if (!snap) return setPicture(newPicture());
+    setPicture((before) => step(before, snap));
+  };
+  const clear = () => {
+    setPicture(newPicture());
+    setMap(null);
+    setMission(false);
+    setHooked(null);
+  };
+
+  useEffect(() => {
+    if (!token) return;
+    return connect(
+      token,
+      (event) => {
+        latest.current[event.e] = event as Event;
+        record.current?.push(event);
+        if (!replaying.current) apply(event);
+      },
+      setUp,
+    );
+  }, [token, attempt]);
+
+  // Plays the next event of a recording after the pause that was between the two.
+  useEffect(() => {
+    if (!replay?.playing) return;
+    const event = replay.events[replay.next];
+    if (!event) return setReplay({ ...replay, playing: false });
+    const wait = replay.next ? Math.min(2000, Math.max(0, event.at - replay.events[replay.next - 1].at)) : 0;
+    const timer = setTimeout(() => {
+      apply(event);
+      setReplay({ ...replay, next: replay.next + 1 });
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [replay]);
+
+  const toggleRecording = () => {
+    if (!record.current) {
+      record.current = [latest.current.map, latest.current.state].filter((e): e is Event => !!e);
+      return setRecording(true);
+    }
+    const url = URL.createObjectURL(new Blob(record.current.map((e) => JSON.stringify(e) + '\n'), { type: 'application/x-ndjson' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: `awacs-${new Date().toISOString().slice(0, 19).replaceAll(':', '-')}.jsonl` });
+    link.click();
+    URL.revokeObjectURL(url);
+    record.current = null;
+    setRecording(false);
+  };
+
+  const open = async (file: File) => {
+    const events = parseRecording(await file.text());
+    if (!events.length) return setProblem(`${file.name} holds no recording.`);
+    setProblem('');
+    replaying.current = true;
+    clear();
+    setReplay({ name: file.name, events, next: 0, playing: true });
+  };
+  const live = () => {
+    replaying.current = false;
+    setReplay(null);
+    clear();
+    const { map, state } = latest.current;
+    if (map) apply(map);
+    if (state) apply(state);
+  };
+
+  const me = picture.me === null ? undefined : picture.tracks.get(picture.me);
+  const eye = eyes[map?.name ?? ''] ?? { x: 0, z: 0 };
+  const track = hooked === null ? undefined : picture.tracks.get(hooked);
+  const listed = [...picture.tracks.values()]
+    .filter((t) => t.id !== picture.me && shows(t, show))
+    .map((t) => ({ t, at: me ? braa(me, t) : braa(eye, t) }))
+    // By side and number, not by distance: a row must not move away from under the pointer.
+    .sort((a, b) => Number(b.t.side === 'hostile') - Number(a.t.side === 'hostile') || a.t.id - b.t.id);
+  const jammed = picture.jam > 0;
+  const count = (side: Track['side']) => [...picture.tracks.values()].filter((t) => t.side === side && !t.lost).length;
+  const incoming = picture.incoming.map((id) => picture.tracks.get(id)).filter((t): t is Track => !!t);
+  const connection = replay ? `Replaying ${replay.name}` : !token ? 'Not connected' : up ? 'Connected' : 'Waiting for the game';
+
+  return (
+    <div class="shell">
+      <header class="topbar">
+        <span class="brand">
+          <span class="brand-tile">A</span> AWACS
+        </span>
+        <div class="segmented" role="group" aria-label="Range">
+          {RANGES.map((range) => (
+            <button class="btn btn-sm btn-outline" aria-pressed={view.range === range} onClick={() => setView({ ...view, range })}>
+              {metric ? Math.round(range * 1.852) : range}
+            </button>
+          ))}
+          <span class="field-hint">{metric ? 'km' : 'nm'}</span>
+        </div>
+        <button class="btn btn-sm btn-outline" disabled={view.follow || !me} onClick={() => setView({ ...view, follow: true })}>
+          Centre on me
+        </button>
+        <span class="spacer" />
+        <button class="btn btn-sm btn-outline record" disabled={!!replay} onClick={toggleRecording}>
+          {recording ? 'Save recording' : 'Record'}
+        </button>
+        <label class="btn btn-sm btn-outline file">
+          Open recording
+          <input
+            class="sr-only"
+            type="file"
+            accept=".jsonl"
+            onChange={(e) => {
+              const [file] = e.currentTarget.files ?? [];
+              if (file) void open(file);
+              e.currentTarget.value = '';
+            }}
+          />
+        </label>
+        <button class="btn btn-sm btn-outline play" disabled={!replay} onClick={() => replay && setReplay({ ...replay, next: replay.next >= replay.events.length ? 0 : replay.next, playing: !replay.playing })}>
+          {replay?.playing ? 'Pause' : 'Play'}
+        </button>
+        <button class="btn btn-sm btn-outline" disabled={!replay} onClick={live}>
+          Back to live
+        </button>
+        <button class="btn btn-sm btn-ghost btn-icon theme-toggle" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            {theme === 'dark' ? (
+              <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+            ) : (
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            )}
+          </svg>
+        </button>
+      </header>
+      <div class="body">
+        <main>
+          <Scope
+            picture={picture}
+            map={map}
+            view={view}
+            onView={setView}
+            show={show}
+            brightness={brightness}
+            metric={metric}
+            bullseye={eye}
+            hooked={hooked}
+            onPick={(id, at) => {
+              if (!setting) return setHooked(id);
+              setEyes({ ...eyes, [map?.name ?? '']: at });
+              setSetting(false);
+            }}
+          />
+          <div class="notes" aria-live="assertive">
+            {incoming.map((t) => (
+              <p class="note note-danger">
+                Missile inbound{jammed ? '' : `: ${degrees(braa(me ?? eye, t).bearing)}, ${distance(braa(me ?? eye, t).miles, metric)}`}
+              </p>
+            ))}
+            {picture.jam > 0 && <p class="note">Jammed: positions are scattered, bearings and ranges are withheld.</p>}
+            {!mission && <p class="note">{up || replay ? 'No mission running.' : 'Paste the token into the panel and fly a mission.'}</p>}
+            {problem && <p class="note note-danger">{problem}</p>}
+          </div>
+        </main>
+        <aside>
+          <form
+            class="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setToken(String(new FormData(e.currentTarget).get('token')).trim());
+              setAttempt(attempt + 1);
+            }}
+          >
+            <input class="input" name="token" type="password" aria-label="Token" placeholder="Token" defaultValue={token} autocomplete="off" />
+            <button class="btn btn-sm btn-primary">Connect</button>
+          </form>
+          <section class="card hooked">
+            <h2 class="panel-title">Hooked track</h2>
+            {track ? <Readout track={track} me={me} eye={eye} metric={metric} jammed={jammed} /> : <p class="field-hint">Click a track on the scope or in the list.</p>}
+          </section>
+          <section class="card">
+            <h2 class="panel-title">Display</h2>
+            <div class="checks">
+              {SHOW.map(([key, label]) => (
+                <label class="checkbox">
+                  <input type="checkbox" checked={show[key]} onChange={(e) => setShow({ ...show, [key]: e.currentTarget.checked })} /> {label}
+                </label>
+              ))}
+              <label class="checkbox">
+                <input type="checkbox" checked={metric} onChange={(e) => setMetric(e.currentTarget.checked)} /> Metric units
+              </label>
+            </div>
+            <label class="field">
+              <span class="field-label">Map brightness</span>
+              <input type="range" min="0" max="1" step="0.05" value={brightness} onInput={(e) => setBrightness(Number(e.currentTarget.value))} />
+            </label>
+            <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting} onClick={() => setSetting(!setting)}>
+              {setting ? 'Click the scope' : 'Set bullseye'}
+            </button>
+          </section>
+          <section class="list">
+            <h2 class="panel-title">Tracks</h2>
+            <ul class="stock">
+              {listed.map(({ t, at }) => (
+                <li key={t.id} class={t.lost ? 'lost' : ''}>
+                  <button class="link" aria-current={t.id === hooked} onClick={() => setHooked(t.id)}>
+                    <span class={`dot ${t.side}`} /> {t.id} {t.name}
+                  </button>
+                  <strong class="num">
+                    {jammed ? 'jammed' : `${degrees(at.bearing)} / ${distance(at.miles, metric)}`}
+                  </strong>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </aside>
+      </div>
+      <footer class="statusbar">
+        <span>{connection}</span>
+        <span class="num">
+          {count('own')} own · {count('hostile')} hostile · {count('neutral')} neutral
+        </span>
+        <span>{me ? 'Ranges from you' : 'Ranges from bullseye'}</span>
+      </footer>
+    </div>
+  );
+}
+
+function Readout({ track, me, eye, metric, jammed }: { track: Track; me: Track | undefined; eye: Point; metric: boolean; jammed: boolean }) {
+  const from = me && me.id !== track.id ? braa(me, track) : null;
+  const bulls = braa(eye, track);
+  const rows: [string, string][] = [
+    ['Track', `${track.id} ${track.name}`],
+    ['Side', track.side],
+    [
+      'BRAA',
+      from ? `${degrees(from.bearing)} / ${distance(from.miles, metric)}, ${altitude(track.alt, metric)}${track.heading === undefined || track.lost ? '' : `, ${aspect(track.heading, track, me!)}`}` : '—',
+    ],
+    ['Bullseye', `${degrees(bulls.bearing)} / ${distance(bulls.miles, metric)}`],
+    ['Heading', track.heading === undefined ? '—' : degrees(track.heading)],
+    ['Speed', track.speed === undefined ? '—' : `${speed(track.speed, metric)} ${metric ? 'km/h' : 'kt'}`],
+    ['Contact', track.lost ? `lost ${Math.max(0, Math.round(track.age))} s` : 'held'],
+  ];
+  const positional = ['BRAA', 'Bullseye', 'Heading', 'Speed'];
+  return (
+    <ul class="stock">
+      {rows.map(([name, value]) => (
+        <li>
+          <span>{name}</span>
+          <strong class="num">{jammed && positional.includes(name) ? 'jammed' : value}</strong>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+render(<App />, document.getElementById('app')!);
