@@ -20,7 +20,7 @@ TOKEN_FILE = Path(os.environ.get("AWACS_TOKEN_FILE") or Path.home() / ".local/sh
 
 def play(sound):
     """Through the computer's own output: the page that would have played it is gone."""
-    done = subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "error", "-i", "pipe:0"], input=sound, timeout=30, check=False)
+    done = subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "error", "-f", "wav", "-i", "pipe:0"], input=sound, timeout=30, check=False)
     # Under Steam this lands in logs/console-linux.txt: a goodbye nobody heard can be traced there.
     print(f"goodbye played, ffplay ended with {done.returncode}", flush=True)
 
@@ -29,6 +29,7 @@ def handler(token, speak, port, play=play):
     lock = threading.Lock()  # one sentence at a time through the model
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
     watching = [None]  # the id of the one page whose leaving is announced
+    released = set()
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 10  # a client that stops sending does not keep its thread
@@ -52,13 +53,14 @@ def handler(token, speak, port, play=play):
                     return self.answer(413)
                 ask = json.loads(self.rfile.read(length))
                 if "release" in ask:
+                    released.add(str(ask["release"]))
                     if watching[0] == str(ask["release"]):
                         watching[0] = None
                     return self.answer(204)
                 if "watch" in ask:
                     return self.watch(str(ask["watch"]), base64.b64decode(str(ask["sound"]), validate=True))
                 text, voice, kind = str(ask["text"]), str(ask["voice"]), str(ask["kind"])
-            except (ValueError, KeyError, TypeError):
+            except (ValueError, KeyError, TypeError, RecursionError):
                 return self.answer(400)
             if voice not in VOICES or not 0 < len(text) <= 600:
                 return self.answer(400)
@@ -84,7 +86,7 @@ def handler(token, speak, port, play=play):
             self.answer(200, sound, "audio/wav")
 
         def watch(self, page, sound):
-            watching[0] = page
+            watching[0] = None if page in released else page
             # No length, so the caller's request stays open until one side goes.
             self.send_response(200)
             self.send_header("Access-Control-Allow-Origin", "null")
@@ -149,7 +151,7 @@ def check():
     def post(path="secret", origin="null", body={"text": "Hi", "voice": "eve", "kind": "threat"}, host=None):
         headers = {"Origin": origin, **({"Host": host} if host else {})}
         try:
-            with urllib.request.urlopen(urllib.request.Request(url + path, json.dumps(body).encode(), headers)) as reply:
+            with urllib.request.urlopen(urllib.request.Request(url + path, body if isinstance(body, bytes) else json.dumps(body).encode(), headers)) as reply:
                 return reply.status, reply.read()
         except urllib.error.HTTPError as error:
             return error.code, b""
@@ -161,6 +163,8 @@ def check():
     assert post(body={"text": "Hi", "voice": "someone", "kind": "x"})[0] == 400
     assert post(body={"text": "x" * 700, "voice": "eve", "kind": "x"})[0] == 400
     assert post(body=[1])[0] == 400
+    # Nesting too deep to read is a bad request, not a crash.
+    assert post(body=b"[" * 100_000)[0] == 400
     def watch(page):
         body = json.dumps({"watch": page, "sound": base64.b64encode(tone).decode()})
         line = socket.create_connection(("127.0.0.1", server.server_port))
@@ -172,6 +176,10 @@ def check():
     with watch("a"):
         assert post(body={"release": "a"})[0] == 204
     assert not heard.wait(0.6)
+    # A release that overtook its watch still counts.
+    assert post(body={"release": "early"})[0] == 204
+    with watch("early"):
+        assert not heard.wait(0.6)
     with watch("b"):
         assert post(body={"release": "a"})[0] == 204 and not heard.wait(0.6)
     assert heard.wait(2) and played == [tone]

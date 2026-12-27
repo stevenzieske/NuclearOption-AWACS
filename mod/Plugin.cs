@@ -123,7 +123,7 @@ public class Plugin : BaseUnityPlugin
             fuel = aircraft.GetFuelLevel();
             ammo = Ordnance(aircraft);
             foreach (var ping in pings)
-                if (ping.Key != null && !ping.Key.disabled && Time.timeSinceLevelLoad - ping.Value < 10)
+                if (ping.Key != null && !ping.Key.disabled && Time.timeSinceLevelLoad - ping.Value < 4) // as long as the game keeps its own marker
                 {
                     var from = aircraft.GlobalPosition();
                     var at = ping.Key.GlobalPosition();
