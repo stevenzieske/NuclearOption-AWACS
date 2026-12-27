@@ -19,7 +19,9 @@ TOKEN_FILE = Path(os.environ.get("AWACS_TOKEN_FILE") or Path.home() / ".local/sh
 
 def play(sound, volume):
     """Through the computer's own output, with a touch of radio: the page that would have played it is gone."""
-    subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "-volume", str(volume), "-af", "highpass=f=300,lowpass=f=3000", "-i", "pipe:0"], input=sound, timeout=30, check=False)
+    done = subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "error", "-volume", str(volume), "-af", "highpass=f=300,lowpass=f=3000", "-i", "pipe:0"], input=sound, timeout=30, check=False)
+    # Under Steam this lands in logs/console-linux.txt: a goodbye nobody heard can be traced there.
+    print(f"goodbye played, ffplay ended with {done.returncode}", flush=True)
 
 
 def handler(token, speak, port, play=play):
@@ -57,6 +59,7 @@ def handler(token, speak, port, play=play):
                 # A closing page does not wait, and its hanging up must not stop the sentence.
                 self.answer(204)
                 self.wfile.flush()
+                print("goodbye asked for", flush=True)
                 with lock:
                     sound = speak(text, voice, kind, threading.Event())
                 return play(sound, volume)
