@@ -4,10 +4,10 @@ import { aspect, bearing, braa, groups, isAir, type Picture, type Point, type Tr
 
 export type Kind = 'missile' | 'threat' | 'merged' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded';
 export type Call = { kind: Kind; ids: number[] };
-/** bullseye null: every position is bra from you. */
-export type Setup = { you: string; us: string; bullseye: Point | null };
-/** started: the opening picture was called. */
-export type Memory = { mission: number; time: number; started: boolean; known: Set<number>; threats: Set<number>; merged: Set<number>; missiles: Set<number> };
+/** bullseye null: every position is bra from you. off: calls not to make. every: the picture again after minutes ± spread. */
+export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number } };
+/** started: the opening picture was called. pictured: mission time of the last one; roll: -1 to 1, where in the spread the next falls. */
+export type Memory = { mission: number; time: number; started: boolean; pictured: number; roll: number; known: Set<number>; threats: Set<number>; merged: Set<number>; missiles: Set<number> };
 
 /** Lower goes first; the first two also cut off what is being said. */
 export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, bogey: 3, declare: 3, picture: 4, new: 5, faded: 6 };
@@ -16,7 +16,7 @@ const THREAT = 15;
 const POPUP = 20;
 const MERGE = 3;
 
-export const newMemory = (mission = 0): Memory => ({ mission, time: 0, started: false, known: new Set(), threats: new Set(), merged: new Set(), missiles: new Set() });
+export const newMemory = (mission = 0): Memory => ({ mission, time: 0, started: false, pictured: 0, roll: 0, known: new Set(), threats: new Set(), merged: new Set(), missiles: new Set() });
 
 const DIGITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'niner'];
 const SMALL = [...DIGITS.slice(0, 9), 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
@@ -100,7 +100,7 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
 }
 
 /** The calls the latest picture gives reason for. Each reason is reported once. */
-export function watch(memory: Memory, picture: Picture, setup: Setup): Call[] {
+export function watch(memory: Memory, picture: Picture, setup: Setup, random = Math.random): Call[] {
   if (!picture.mission) return [];
   // Another mission, or time running backwards: the game was restarted or a recording plays again.
   if (memory.mission !== picture.mission || picture.time < memory.time) Object.assign(memory, newMemory(picture.mission));
@@ -115,11 +115,18 @@ export function watch(memory: Memory, picture: Picture, setup: Setup): Call[] {
   if (picture.jam > 0) {
     memory.threats.clear();
     memory.merged.clear();
-    return calls;
+    return calls.filter((call) => !setup.off?.includes(call.kind));
   }
   const first = !memory.started;
   memory.started = true;
-  if (first) calls.push({ kind: 'picture', ids: [] });
+  const made = (kind: Kind) => !setup.off?.includes(kind);
+  // Spread so the calls do not come like clockwork. Worked out each time, so a changed setting applies at once.
+  const due = setup.every && picture.time >= memory.pictured + Math.max(0.5, setup.every.minutes + memory.roll * setup.every.spread) * 60;
+  if (first || due) {
+    calls.push({ kind: 'picture', ids: [] });
+    memory.pictured = picture.time;
+    memory.roll = random() * 2 - 1;
+  }
 
   for (const group of clusters(picture, setup)) {
     const ids = group.map((t) => t.id);
@@ -127,10 +134,10 @@ export function watch(memory: Memory, picture: Picture, setup: Setup): Call[] {
     const range = me ? miles(me, group[0]) : Infinity;
     let urgent = false;
     if (range <= MERGE) {
-      if (ids.every((id) => !memory.merged.has(id))) calls.push({ kind: 'merged', ids }), (urgent = true);
+      if (ids.every((id) => !memory.merged.has(id))) calls.push({ kind: 'merged', ids }), (urgent = made('merged'));
       ids.forEach((id) => (memory.merged.add(id), memory.threats.add(id)));
     } else if (range <= THREAT && !ids.some((id) => picture.targets.includes(id))) {
-      if (ids.every((id) => !memory.threats.has(id))) calls.push({ kind: 'threat', ids }), (urgent = true);
+      if (ids.every((id) => !memory.threats.has(id))) calls.push({ kind: 'threat', ids }), (urgent = made('threat'));
       ids.forEach((id) => memory.threats.add(id));
     }
     // Far enough out again, the next time counts anew.
@@ -146,5 +153,5 @@ export function watch(memory: Memory, picture: Picture, setup: Setup): Call[] {
   // Forgotten, so it is called afresh should it come back; so is whatever left the scope altogether.
   for (const id of memory.known) if (!picture.tracks.has(id)) memory.known.delete(id), memory.threats.delete(id), memory.merged.delete(id);
   gone.forEach((t) => (memory.known.delete(t.id), memory.threats.delete(t.id), memory.merged.delete(t.id)));
-  return calls.sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind]);
+  return calls.filter((call) => made(call.kind)).sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind]);
 }

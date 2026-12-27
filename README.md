@@ -29,7 +29,7 @@ The scope speaks through a small service on this computer (Pocket TTS, on the CP
 cd voice && uv sync && uv run python serve.py
 ```
 
-Then press **Start voice** on the scope. The controller calls the picture, new and pop-up groups, threats, merges, faded groups and missiles; **Picture**, **Bogey dope** and **Declare** ask for a call. It says only what the scope shows. A call takes about a quarter of its length to start.
+Then press **Start voice** on the scope. The controller calls the picture, new and pop-up groups, threats, merges, faded groups and missiles. Calls are queued and never talk over each other; a missile or threat cuts off a lesser one. **Settings** picks the voice, volume, background sounds, callsigns, urgent delivery, which calls are made and how often the picture is repeated. It says only what the scope shows. A call takes about a quarter of its length to start.
 
 ## Develop
 

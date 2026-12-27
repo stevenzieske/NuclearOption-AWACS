@@ -237,7 +237,7 @@ function App() {
             <h2 class="panel-title">Hooked track</h2>
             {track ? <Readout track={track} me={me} eye={eye} metric={metric} jammed={jammed} /> : <p class="field-hint">Click a track on the scope or in the list.</p>}
           </section>
-          <Voice picture={picture} feed={feed} bullseye={eye} hooked={hooked} token={token} />
+          <Voice picture={picture} feed={feed} bullseye={eye} token={token} />
           <section class="card">
             <h2 class="panel-title">Display</h2>
             <div class="checks">

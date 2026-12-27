@@ -81,6 +81,29 @@ test('jamming delays the opening picture and repeats the warning afterwards', ()
   assert.match(fly([snap(0, []), snap(1, near), snap(2, near, jam), snap(3, near)])[3].join(), /Threat/);
 });
 
+test('the picture is repeated at a random time within the spread', () => {
+  const run = (roll: number) => {
+    let picture = newPicture();
+    const memory = newMemory();
+    const every = { ...setup, every: { minutes: 5, spread: 1 } };
+    const at: number[] = [];
+    for (let time = 0; time <= 800; time += 1) {
+      picture = step(picture, snap(time, []));
+      if (watch(memory, picture, every, () => roll).some((c) => c.kind === 'picture')) at.push(time);
+    }
+    return at;
+  };
+  assert.deepEqual(run(0), [0, 240, 480, 720]);
+  assert.deepEqual(run(1), [0, 360, 720]);
+});
+
+test('a call that is switched off is not made, and does not hide another', () => {
+  const near = [foe({ z: 10 * NM })];
+  const calls = fly([snap(0, []), snap(1, near)], { ...setup, off: ['threat', 'picture'] });
+  assert.deepEqual(calls[0], []);
+  assert.match(calls[1].join(), /pop up group/);
+});
+
 test('jammed, no position is told', () => {
   assert.deepEqual(fly([snap(0, []), snap(1, [foe({ z: 10 * NM })], { jam: 1 })])[1], []);
 });

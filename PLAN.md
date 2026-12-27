@@ -63,7 +63,7 @@ Brevity after the public multi-service brevity codes (ATP 1-02.1). Check wording
 
 | Call | When |
 |---|---|
-| `PICTURE` | on request, and at mission start: groups from bullseye, or BRAA from you with the bullseye off |
+| `PICTURE` | at mission start and again every N minutes ± M, drawn at random (default 5 ± 1): groups from bullseye, or BRAA from you with the bullseye off |
 | `BOGEY DOPE` | on request: BRAA of the nearest group from you |
 | `DECLARE` | on request for the hooked track: hostile, friendly, neutral |
 | `THREAT` | a hostile group comes inside the threat range and you are not yet engaging it |
@@ -79,8 +79,9 @@ Rules:
 - Priority queue: `THREAT` interrupts, the rest wait. A call is rebuilt from current data right before it is spoken, and dropped if it is no longer true.
 - No repeats: per group, a new call only on a real change or after a set time.
 - Numbers are written out the radio way before synthesis ("zero niner zero").
-- Settings: your callsign, AWACS callsign, male or female voice, volume, which calls are on, mute.
-- Buttons and keys for the requests (keys work only while the scope window has focus).
+- A settings menu: voice, volume, background sounds, callsigns, urgent delivery on or off, each type of call on or off, the picture interval.
+
+To do later: **player requests.** The player asks for a call (`BOGEY DOPE`, `DECLARE`, `PICTURE`) and the controller answers. The wording for bogey dope and declare exists and is tested in `src/calls.ts`; there is no way to ask yet.
 
 ## Voice
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { newMemory, say, watch, type Call, type Setup } from './calls.ts';
+import { newMemory, say, watch, type Kind, type Setup } from './calls.ts';
 import { LEVELS, SOUNDS, transmit, type Levels } from './radio.ts';
 import type { Picture } from './scope.ts';
 import { speaker } from './speaker.ts';
@@ -12,23 +12,35 @@ const VOICES = [
   ['michael', 'Male: Michael'],
   ['george', 'Male: George'],
 ];
+const CALLS: [Kind, string][] = [
+  ['missile', 'Missile'],
+  ['threat', 'Threat'],
+  ['merged', 'Merged'],
+  ['new', 'New and pop-up group'],
+  ['faded', 'Faded'],
+  ['picture', 'Picture'],
+];
 
-/** The controller: its settings, the request buttons, and the calls it makes on its own. */
+/** The controller: its settings menu and the calls it makes. */
 /** feed changes when the scope is cleared for another source: a recording, or live again. */
-export function Voice({ picture, feed, bullseye, hooked, token }: { picture: Picture; feed: number; bullseye: Setup['bullseye']; hooked: number | null; token: string }) {
+export function Voice({ picture, feed, bullseye, token }: { picture: Picture; feed: number; bullseye: Setup['bullseye']; token: string }) {
   const [on, setOn] = useState(false);
   const [voice, setVoice] = useStored('awacs.voice', 'mary');
   const [you, setYou] = useStored('awacs.you', 'Viper one one');
   const [us, setUs] = useStored('awacs.us', 'Magic');
   const [levels, setLevels] = useStored<Levels>('awacs.levels', LEVELS);
+  const [urgency, setUrgency] = useStored('awacs.urgency', true);
+  const [off, setOff] = useStored<Kind[]>('awacs.off', []);
+  const [every, setEvery] = useStored('awacs.every', { minutes: 5, spread: 1 });
   const [problem, setProblem] = useState('');
   const [said, setSaid] = useState('');
   const memory = useRef(newMemory());
   const audio = useRef<AudioContext | null>(null);
   const last = useRef<AudioBuffer | null>(null);
   // What the queue reads when a call's turn comes, which may be after this render.
-  const now = useRef({ picture, setup: { you, us, bullseye }, voice, token, levels });
-  now.current = { picture, setup: { you, us, bullseye }, voice, token, levels };
+  const setup: Setup = { you, us, bullseye, off, every };
+  const now = useRef({ picture, setup, voice, token, levels, urgency });
+  now.current = { picture, setup, voice, token, levels, urgency };
 
   const queue = useRef<ReturnType<typeof speaker> | null>(null);
   queue.current ??= speaker(async (call, signal) => {
@@ -36,11 +48,15 @@ export function Voice({ picture, feed, bullseye, hooked, token }: { picture: Pic
     try {
       let text: string, buffer: AudioBuffer, levels: Levels;
       for (;;) {
-        const { picture, setup, voice, token } = now.current;
-        const words = say(call, picture, setup);
-        if (!words) return;
+        const { picture, setup, voice, token, urgency } = now.current;
+        // Switched off while it waited its turn.
+        if (setup.off?.includes(call.kind)) return;
+        const made = say(call, picture, setup);
+        if (!made) return;
+        // Without urgency every call is read like routine: no exclamations, the calm delivery.
+        const words = urgency ? made : made.replace(/!/g, '.');
         // Text/plain, so the browser asks without a preflight.
-        const reply = await fetch(`http://127.0.0.1:${PORT}/${token}`, { method: 'POST', body: JSON.stringify({ text: words, voice, kind: call.kind }), signal });
+        const reply = await fetch(`http://127.0.0.1:${PORT}/${token}`, { method: 'POST', body: JSON.stringify({ text: words, voice, kind: urgency ? call.kind : 'picture' }), signal });
         if (!reply.ok) throw new Error(String(reply.status));
         buffer = await audio.current.decodeAudioData(await reply.arrayBuffer());
         if (signal.aborted) return;
@@ -67,7 +83,7 @@ export function Voice({ picture, feed, bullseye, hooked, token }: { picture: Pic
     queue.current!.clear();
   }, [feed, picture.mission]);
   useEffect(() => {
-    if (on && picture.mission) queue.current!.add(watch(memory.current, picture, { you, us, bullseye }));
+    if (on && picture.mission) queue.current!.add(watch(memory.current, picture, setup));
   }, [picture, on]);
   // Positions stop being told the moment the jamming starts.
   const jammed = picture.jam > 0;
@@ -85,7 +101,37 @@ export function Voice({ picture, feed, bullseye, hooked, token }: { picture: Pic
     setProblem('');
     setOn(!on);
   };
-  const ask = (call: Call) => queue.current!.add([call]);
+  const range = (key: keyof Levels, label: string) => (
+    <label class="field">
+      <span class="field-label">
+        {label} <span class="num">{levels[key]}</span>
+      </span>
+      <input type="range" min="0" max="100" value={levels[key]} onInput={(e) => setLevels({ ...levels, [key]: Number(e.currentTarget.value) })} />
+    </label>
+  );
+  const minutes = (key: 'minutes' | 'spread', label: string, min: number) => (
+    <label class="field">
+      <span class="field-label">{label}</span>
+      <input
+        class="input"
+        type="number"
+        min={min}
+        max="60"
+        step="0.5"
+        value={every[key]}
+        disabled={off.includes('picture')}
+        onChange={(e) => {
+          const value = e.currentTarget.valueAsNumber;
+          setEvery({ ...every, [key]: Number.isFinite(value) ? Math.min(60, Math.max(min, value)) : every[key] });
+        }}
+      />
+    </label>
+  );
+  const check = (label: string, checked: boolean, set: (checked: boolean) => void) => (
+    <label class="checkbox">
+      <input type="checkbox" checked={checked} onChange={(e) => set(e.currentTarget.checked)} /> {label}
+    </label>
+  );
 
   return (
     <section class="card voice">
@@ -93,42 +139,55 @@ export function Voice({ picture, feed, bullseye, hooked, token }: { picture: Pic
       <button class="btn btn-sm btn-primary btn-block" aria-pressed={on} disabled={!token} onClick={toggle}>
         {on ? 'Stop voice' : 'Start voice'}
       </button>
-      <div class="row requests">
-        <button class="btn btn-sm btn-outline" disabled={!on || !picture.mission} onClick={() => ask({ kind: 'picture', ids: [] })}>
-          Picture
-        </button>
-        <button class="btn btn-sm btn-outline" disabled={!on || picture.me === null} onClick={() => ask({ kind: 'bogey', ids: [] })}>
-          Bogey dope
-        </button>
-        <button class="btn btn-sm btn-outline" disabled={!on || hooked === null} onClick={() => hooked !== null && ask({ kind: 'declare', ids: [hooked] })}>
-          Declare
-        </button>
-      </div>
+      <button class="btn btn-sm btn-outline btn-block" popovertarget="voice-settings">
+        Settings
+      </button>
       <p class="field-hint said" aria-live="polite">
         {problem || said || 'Nothing said yet.'}
       </p>
-      <label class="field">
-        <span class="field-label">Voice</span>
-        <select class="input" value={voice} onChange={(e) => setVoice(e.currentTarget.value)}>
-          {VOICES.map(([value, label]) => (
-            <option value={value}>{label}</option>
-          ))}
-        </select>
-      </label>
-      <label class="field">
-        <span class="field-label">Your callsign</span>
-        <input class="input" value={you} maxLength={30} onChange={(e) => setYou(e.currentTarget.value.trim() || 'Viper one one')} />
-      </label>
-      <label class="field">
-        <span class="field-label">AWACS callsign</span>
-        <input class="input" value={us} maxLength={30} onChange={(e) => setUs(e.currentTarget.value.trim() || 'Magic')} />
-      </label>
-      {[['volume', 'Volume'] as const, ...SOUNDS].map(([key, label]) => (
-        <label class="field">
-          <span class="field-label">{label}</span>
-          <input type="range" min="0" max="100" value={levels[key]} onInput={(e) => setLevels({ ...levels, [key]: Number(e.currentTarget.value) })} />
-        </label>
-      ))}
+
+      <div id="voice-settings" class="modal" popover="auto" role="dialog" aria-labelledby="voice-settings-title">
+        <div class="modal-header">
+          <h2 id="voice-settings-title" class="modal-title">
+            Controller settings
+          </h2>
+        </div>
+        <div class="modal-body">
+          <label class="field">
+            <span class="field-label">Voice</span>
+            <select class="input" value={voice} onChange={(e) => setVoice(e.currentTarget.value)}>
+              {VOICES.map(([value, label]) => (
+                <option value={value}>{label}</option>
+              ))}
+            </select>
+          </label>
+          {check('Sound more urgent on urgent calls', urgency, setUrgency)}
+          <label class="field">
+            <span class="field-label">Your callsign</span>
+            <input class="input" value={you} maxLength={30} onChange={(e) => setYou(e.currentTarget.value.trim() || 'Viper one one')} />
+          </label>
+          <label class="field">
+            <span class="field-label">AWACS callsign</span>
+            <input class="input" value={us} maxLength={30} onChange={(e) => setUs(e.currentTarget.value.trim() || 'Magic')} />
+          </label>
+
+          <h3 class="panel-title">Calls</h3>
+          <div class="checks">{CALLS.map(([kind, label]) => check(label, !off.includes(kind), (made) => setOff(made ? off.filter((k) => k !== kind) : [...off, kind])))}</div>
+          <div class="interval">
+            {minutes('minutes', 'Picture every (min)', 1)}
+            {minutes('spread', 'Give or take (min)', 0)}
+          </div>
+
+          <h3 class="panel-title">Sound</h3>
+          {range('volume', 'Volume')}
+          {SOUNDS.map(([key, label]) => range(key, label))}
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-sm btn-primary" popovertarget="voice-settings" popovertargetaction="hide">
+            Close
+          </button>
+        </div>
+      </div>
     </section>
   );
 }
