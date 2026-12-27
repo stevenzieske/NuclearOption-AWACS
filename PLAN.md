@@ -114,6 +114,7 @@ Both are good reading for how to get the data. Code taken from them keeps their 
 Each step ends with something you can try.
 
 1. **Spike (go / no-go).** First check the game's and servers' rules on mods. Install BepInEx (Proton launch option `WINEDLLOVERRIDES="winhttp=n,b" %command%`). A test mod dumps your faction's tracks once a second and saves the map picture once. Done when the list and the picture match the in-game map in single player and on a server as a client. Stop if it cannot.
+   - 2026-12-27, single player: the logged positions and the saved map picture (4096 px, 81.92 km square, greyscale, so the scope tints it) match the in-game map. Open: hostile aircraft, missiles, jamming, radar off, client on a server.
 2. **Voice bake-off** (independent of step 1). Done when you picked the model, one male and one female voice.
 3. **Data stream and recorder.** The mod streams snapshots, which include your current targets (`THREAT` needs them), mission time, `observed`, age and jamming; the scope records and replays them, so all later work runs without the game.
 4. **Scope.** In-game map background, symbols, data blocks, bullseye, hook, track list, settings.
