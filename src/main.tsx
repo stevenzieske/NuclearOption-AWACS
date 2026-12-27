@@ -8,6 +8,7 @@ import { altitude, aspect, braa, degrees, distance, newPicture, speed, step, typ
 import { Scope, shows, type Show, type View } from './Scope.tsx';
 
 const RANGES = [5, 10, 20, 40, 80];
+const VECTORS = [0, 15, 30, 60];
 const SHOW: [keyof Show, string][] = [
   ['blocks', 'Data blocks'],
   ['groups', 'Groups'],
@@ -35,6 +36,7 @@ function App() {
   const [token, setToken] = useStored('awacs.token', '');
   const [metric, setMetric] = useStored('awacs.metric', false);
   const [brightness, setBrightness] = useStored('awacs.brightness', 0.45);
+  const [vector, setVector] = useStored('awacs.vector', 30);
   const [show, setShow] = useStored<Show>('awacs.show', { blocks: true, groups: true, rings: true, neutral: false, ground: false, buildings: false });
   const [eyes, setEyes] = useStored<Record<string, Point>>('awacs.bullseye', {});
   const [view, setView] = useState<View>({ x: 0, z: 0, range: 20, follow: true });
@@ -202,6 +204,7 @@ function App() {
             onView={setView}
             show={show}
             brightness={brightness}
+            vector={vector}
             metric={metric}
             bullseye={eye}
             hooked={hooked}
@@ -249,6 +252,16 @@ function App() {
               <label class="checkbox">
                 <input type="checkbox" checked={metric} onChange={(e) => setMetric(e.currentTarget.checked)} /> Metric units
               </label>
+            </div>
+            <div class="field">
+              <span class="field-label">Vector length</span>
+              <div class="segmented" role="group" aria-label="Vector length">
+                {VECTORS.map((seconds) => (
+                  <button class="btn btn-sm btn-outline" aria-pressed={vector === seconds} onClick={() => setVector(seconds)}>
+                    {seconds ? `${seconds} s` : 'Off'}
+                  </button>
+                ))}
+              </div>
             </div>
             <label class="field">
               <span class="field-label">Map brightness</span>

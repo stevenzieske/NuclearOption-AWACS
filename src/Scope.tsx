@@ -18,13 +18,15 @@ type Props = {
   onView: (view: View) => void;
   show: Show;
   brightness: number;
+  /** Seconds of flight a velocity leader shows; 0 draws none. */
+  vector: number;
   metric: boolean;
   bullseye: Point;
   hooked: number | null;
   onPick: (id: number | null, at: Point) => void;
 };
 
-export function Scope({ picture, map, view, onView, show, brightness, metric, bullseye, hooked, onPick }: Props) {
+export function Scope({ picture, map, view, onView, show, brightness, vector, metric, bullseye, hooked, onPick }: Props) {
   const box = useRef<SVGSVGElement>(null);
   const corners = useRef(new Map<number, number>());
   const drag = useRef<{ x: number; y: number; view: View; moved: boolean } | null>(null);
@@ -150,7 +152,7 @@ export function Scope({ picture, map, view, onView, show, brightness, metric, bu
         })}
       {tracks.map((t) => {
         const at = shown(t);
-        const lead = t.speed && t.heading !== undefined ? (t.speed * 60) / mpp : 0;
+        const lead = t.speed && t.heading !== undefined ? (t.speed * vector) / mpp : 0;
         const course = ((t.heading ?? 0) * Math.PI) / 180;
         const corner = corners.current.get(t.id);
         const block = corner === undefined ? null : blockAt(at.x, at.y, corner, BLOCK);
