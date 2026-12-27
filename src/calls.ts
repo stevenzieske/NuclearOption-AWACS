@@ -21,7 +21,8 @@ export type Memory = { mission: number; time: number; started: boolean; pictured
   /** Where this aircraft is with the tower: the last line said, and whether it was on the ground when first seen. */
   tower: Step | null; grounded: boolean; gearWasUp: boolean;
   /** bingo and armed: which aircraft has called bingo, and which still carries weapons. mud: when each surface radar was last heard. */
-  mayday: number | null; bingo: number | null; armed: number | null; mud: Map<number, number>; singers: Set<number> };
+  /** landed: your aircraft, while it stands or rolls on the ground. */
+  landed: number | null; mayday: number | null; bingo: number | null; armed: number | null; mud: Map<number, number>; singers: Set<number> };
 
 /** Lower goes first; the first two also cut off what is being said. */
 export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, bogey: 3, declare: 3, weapon: 3, splash: 3, sam: 2, picture: 4, ground: 4, checkin: 3, tower: 3, mine: 3, bingo: 3, winchester: 3, mayday: 1, mud: 3, singer: 3, new: 5, faded: 6, sunrise: 2.5, sunset: 2.5, test: 3 };
@@ -40,7 +41,7 @@ const AIRBORNE = 15;
 // shortcut: air defences reaching less than this are left out as guns, not missiles; set it from a flight that shows the real values.
 const SAM_REACH = 4000;
 
-export const newMemory = (mission = 0): Memory => ({ mission, time: 0, started: false, pictured: 0, roll: 0, known: new Set(), threats: new Set(), merged: new Set(), missiles: new Set(), shots: new Map(), fired: [], firedAt: 0, hits: new Map(), splashed: new Set(), sams: new Set(), greeted: null, checked: null, tower: null, grounded: false, gearWasUp: false, mayday: null, bingo: null, armed: null, mud: new Map(), singers: new Set() });
+export const newMemory = (mission = 0): Memory => ({ mission, time: 0, started: false, pictured: 0, roll: 0, known: new Set(), threats: new Set(), merged: new Set(), missiles: new Set(), shots: new Map(), fired: [], firedAt: 0, hits: new Map(), splashed: new Set(), sams: new Set(), greeted: null, checked: null, tower: null, grounded: false, gearWasUp: false, landed: null, mayday: null, bingo: null, armed: null, mud: new Map(), singers: new Set() });
 
 const DIGITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'niner'];
 const SMALL = [...DIGITS.slice(0, 9), 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
@@ -269,17 +270,20 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
   const mayday: Call[] = [];
   if (picture.ejected !== undefined && memory.mayday !== picture.ejected) {
     memory.mayday = picture.ejected;
-    if (!setup.off?.includes('mayday')) {
+    // Ejecting once landed is how a sortie ends in this game: nobody needs rescuing.
+    if (memory.landed !== picture.ejected && !setup.off?.includes('mayday')) {
       if (!setup.off?.includes('mine')) mayday.push({ kind: 'mine', ids: [picture.ejected], step: 'mayday' });
       mayday.push({ kind: 'mayday', ids: [picture.ejected], step: 'mayday' });
     }
   }
+  const flown = meOf(picture);
+  if (flown && flown.id !== picture.ejected) memory.landed = (picture.agl ?? Infinity) <= 3 && (flown.speed ?? 0) < 15 ? flown.id : null;
   if (setup.hold) {
-    Object.assign(memory, newMemory(), { mayday: memory.mayday });
+    Object.assign(memory, newMemory(), { mayday: memory.mayday, landed: memory.landed });
     return mayday;
   }
   // Another mission, or time running backwards: the game was restarted or a recording plays again.
-  if (memory.mission !== picture.mission || picture.time < memory.time) Object.assign(memory, newMemory(picture.mission));
+  if (memory.mission !== picture.mission || picture.time < memory.time) Object.assign(memory, newMemory(picture.mission), { landed: memory.landed });
   memory.time = picture.time;
   const me = meOf(picture);
   const calls: Call[] = [...mayday];

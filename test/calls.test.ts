@@ -308,3 +308,17 @@ test('a missile warning names how the missile guides', () => {
   // Jammed, the warning receiver still knows what is coming.
   assert.equal(at(snap(0, [threat], { jam: 1, incoming: [2], seekers: { 2: 'IR' } }), { kind: 'missile', ids: [2] }), 'Viper one one! Missile! Heat seeker!');
 });
+
+test('ejecting from a landed aircraft ends the sortie without a mayday', () => {
+  const after = (rest: Partial<Snapshot>) => ({ ...snap(2, [], { me: null, ejected: 1, ...rest }), units: [] });
+  for (const with_ of [setup, { ...setup, bullseye: null, hold: false }]) {
+    assert.deepEqual(fly([snap(0, [], { agl: 1 }), snap(1, [], { agl: 1 }), after({})], with_)[2], []);
+    assert.equal(fly([snap(0, [], { agl: 500 }), snap(1, [], { agl: 500 }), after({})], with_)[2].length, 2);
+  }
+  // Held by then, because there is nothing left to measure from: still no mayday.
+  let picture = step(newPicture(), snap(0, [], { agl: 1 }));
+  const memory = newMemory();
+  watch(memory, picture, setup);
+  picture = step(picture, after({}));
+  assert.deepEqual(watch(memory, picture, { ...setup, hold: true }), []);
+});
