@@ -37,6 +37,8 @@ function App() {
   const [metric, setMetric] = useStored('awacs.metric', false);
   const [brightness, setBrightness] = useStored('awacs.brightness', 0.45);
   const [vector, setVector] = useStored('awacs.vector', 30);
+  // Off: every position is given from your own aircraft. The call engine is to read this too.
+  const [bulls, setBulls] = useStored('awacs.bulls', true);
   const [show, setShow] = useStored<Show>('awacs.show', { blocks: true, groups: true, rings: true, neutral: false, ground: false, buildings: false });
   const [eyes, setEyes] = useStored<Record<string, Point>>('awacs.bullseye', {});
   const [view, setView] = useState<View>({ x: 0, z: 0, range: 20, follow: true });
@@ -133,11 +135,13 @@ function App() {
   };
 
   const me = picture.me === null ? undefined : picture.tracks.get(picture.me);
-  const eye = eyes[map?.name ?? ''] ?? { x: 0, z: 0 };
+  const eye = bulls ? (eyes[map?.name ?? ''] ?? { x: 0, z: 0 }) : null;
+  // Where positions are told from: you, else the bullseye; null when you have neither.
+  const from = me ?? eye;
   const track = hooked === null ? undefined : picture.tracks.get(hooked);
   const listed = [...picture.tracks.values()]
     .filter((t) => t.id !== picture.me && shows(t, show))
-    .map((t) => ({ t, at: me ? braa(me, t) : braa(eye, t) }))
+    .map((t) => ({ t, at: from && braa(from, t) }))
     // By side and number, not by distance: a row must not move away from under the pointer.
     .sort((a, b) => Number(b.t.side === 'hostile') - Number(a.t.side === 'hostile') || a.t.id - b.t.id);
   const jammed = picture.jam > 0;
@@ -217,7 +221,7 @@ function App() {
           <div class="notes" aria-live="assertive">
             {incoming.map((t) => (
               <p class="note note-danger">
-                Missile inbound{jammed ? '' : `: ${degrees(braa(me ?? eye, t).bearing)}, ${distance(braa(me ?? eye, t).miles, metric)}`}
+                Missile inbound{jammed || !from ? '' : `: ${degrees(braa(from, t).bearing)}, ${distance(braa(from, t).miles, metric)}`}
               </p>
             ))}
             {picture.jam > 0 && <p class="note">Jammed: positions are scattered, bearings and ranges are withheld.</p>}
@@ -250,6 +254,17 @@ function App() {
                 </label>
               ))}
               <label class="checkbox">
+                <input
+                  type="checkbox"
+                  checked={bulls}
+                  onChange={(e) => {
+                    setBulls(e.currentTarget.checked);
+                    setSetting(false);
+                  }}
+                />{' '}
+                Bullseye
+              </label>
+              <label class="checkbox">
                 <input type="checkbox" checked={metric} onChange={(e) => setMetric(e.currentTarget.checked)} /> Metric units
               </label>
             </div>
@@ -267,7 +282,7 @@ function App() {
               <span class="field-label">Map brightness</span>
               <input type="range" min="0" max="1" step="0.05" value={brightness} onInput={(e) => setBrightness(Number(e.currentTarget.value))} />
             </label>
-            <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting} onClick={() => setSetting(!setting)}>
+            <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting} disabled={!bulls} onClick={() => setSetting(!setting)}>
               {setting ? 'Click the scope' : 'Set bullseye'}
             </button>
           </section>
@@ -280,7 +295,7 @@ function App() {
                     <span class={`dot ${t.side}`} /> {t.id} {t.name}
                   </button>
                   <strong class="num">
-                    {jammed ? 'jammed' : `${degrees(at.bearing)} / ${distance(at.miles, metric)}`}
+                    {jammed ? 'jammed' : at ? `${degrees(at.bearing)} / ${distance(at.miles, metric)}` : '—'}
                   </strong>
                 </li>
               ))}
@@ -293,15 +308,15 @@ function App() {
         <span class="num">
           {count('own')} own · {count('hostile')} hostile · {count('neutral')} neutral
         </span>
-        <span>{me ? 'Ranges from you' : 'Ranges from bullseye'}</span>
+        <span>{me ? 'Ranges from you' : bulls ? 'Ranges from bullseye' : 'No own aircraft'}</span>
       </footer>
     </div>
   );
 }
 
-function Readout({ track, me, eye, metric, jammed }: { track: Track; me: Track | undefined; eye: Point; metric: boolean; jammed: boolean }) {
+function Readout({ track, me, eye, metric, jammed }: { track: Track; me: Track | undefined; eye: Point | null; metric: boolean; jammed: boolean }) {
   const from = me && me.id !== track.id ? braa(me, track) : null;
-  const bulls = braa(eye, track);
+  const bulls = eye && braa(eye, track);
   const rows: [string, string][] = [
     ['Track', `${track.id} ${track.name}`],
     ['Side', track.side],
@@ -309,7 +324,7 @@ function Readout({ track, me, eye, metric, jammed }: { track: Track; me: Track |
       'BRAA',
       from ? `${degrees(from.bearing)} / ${distance(from.miles, metric)}, ${altitude(track.alt, metric)}${track.heading === undefined || track.lost ? '' : `, ${aspect(track.heading, track, me!)}`}` : '—',
     ],
-    ['Bullseye', `${degrees(bulls.bearing)} / ${distance(bulls.miles, metric)}`],
+    ['Bullseye', bulls ? `${degrees(bulls.bearing)} / ${distance(bulls.miles, metric)}` : '—'],
     ['Heading', track.heading === undefined ? '—' : degrees(track.heading)],
     ['Speed', track.speed === undefined ? '—' : `${speed(track.speed, metric)} ${metric ? 'km/h' : 'kt'}`],
     ['Contact', track.lost ? `lost ${Math.max(0, Math.round(track.age))} s` : 'held'],

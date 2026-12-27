@@ -21,7 +21,8 @@ type Props = {
   /** Seconds of flight a velocity leader shows; 0 draws none. */
   vector: number;
   metric: boolean;
-  bullseye: Point;
+  /** null: no bullseye, the rings are around your own aircraft. */
+  bullseye: Point | null;
   hooked: number | null;
   onPick: (id: number | null, at: Point) => void;
 };
@@ -76,7 +77,7 @@ export function Scope({ picture, map, view, onView, show, brightness, vector, me
     .sort((a, b) => Number(b.id === hooked) - Number(a.id === hooked) || a.id - b.id);
   corners.current = place(labelled, corners.current, BLOCK);
 
-  const eye = px(bullseye);
+  const eye = px(bullseye ?? me ?? centre);
   const step = view.range / 4;
   const picturePlace = map && px({ x: -map.width / 2, z: map.height / 2 });
 
@@ -130,7 +131,7 @@ export function Scope({ picture, map, view, onView, show, brightness, vector, me
           </text>
         </g>
       )}
-      <g class="bullseye" transform={`translate(${eye.x} ${eye.y})`}>
+      <g class="bullseye" transform={`translate(${eye.x} ${eye.y})`} display={bullseye ? undefined : 'none'}>
         <circle r="10" />
         <circle r="4" />
         <path d="M-14 0H14M0 -14V14" />
