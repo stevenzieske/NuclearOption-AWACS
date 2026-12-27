@@ -283,6 +283,7 @@ dialog.modal::backdrop { background: var(--overlay); }
 .scope .block { paint-order: stroke; stroke: #04080a; stroke-width: 3px; }
 .scope .track .frame { fill: #04080a; stroke: var(--side); stroke-width: 1.75; }
 .scope .track .icon, .scope .leader, .scope .locked, .scope .mine { fill: none; stroke: var(--side); stroke-width: 1.25; }
+.scope .leader { opacity: 0.4; }
 .scope .history { fill: var(--side); opacity: .6; }
 .scope .mine { stroke-dasharray: 3 3; }
 .scope .locked { stroke: #fff; stroke-width: 1.5; }
