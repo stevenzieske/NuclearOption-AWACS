@@ -37,7 +37,7 @@ One setup, then the scope, the token and the voice come with the game.
 
 What `start.sh` does: it starts the voice service (and stops it when the game ends), writes the token to `dist/token.js`, and opens the scope. With Firefox as the default browser it opens a tab in the window you used last, and on KDE Plasma brings that window to the front. Drag the tab to a window on the second screen if you want it there. Any HTML file opened from this computer could load `dist/token.js`, so don't share the `dist` folder.
 
-The scope keeps trying until the game is there, so nothing needs reloading. When you close or reload the scope while the controller is on station, the voice service itself says sunset (needs `ffplay`, part of `ffmpeg`). If you open a second scope, the newer one takes over the voice.
+The scope keeps trying until the game is there, so nothing needs reloading. While the game runs, closing the tab asks you to confirm (Firefox asks only if you have clicked in the scope once). If you closed it anyway, press **Ctrl+Shift+T** to bring it back, or open `dist/index.html` again: it connects by itself, and the voice comes back with sunrise. When you close or reload the scope while the controller is on station, the voice service itself says sunset (needs `ffplay`, part of `ffmpeg`). If you open a second scope, the newer one takes over the voice.
 
 ## The controller's voice
 

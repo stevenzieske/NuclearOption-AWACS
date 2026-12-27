@@ -59,6 +59,13 @@ function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+  // While the game is there or a recording runs, closing the tab asks first. Firefox only asks on a page that was clicked.
+  useEffect(() => {
+    if (!up && !recording) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener('beforeunload', ask);
+    return () => removeEventListener('beforeunload', ask);
+  }, [up, recording]);
 
   const apply = (event: Event) => {
     if (event.e === 'map') return setMap(safeMap(event.d));
