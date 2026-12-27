@@ -256,6 +256,12 @@ test('mud for a surface radar that has you, singer for its missile', () => {
   assert.deepEqual(calls[4], ['Viper one one! Missile! East!', 'Magic, Viper one one, singer, zero niner zero.', 'Viper one one, Magic, copy singer.']);
 });
 
+test('the controller signs on and off, jammed or held', () => {
+  const rough = { ...setup, hold: true };
+  assert.equal(at(snap(0, [], { jam: 1 }), { kind: 'sunrise', ids: [] }, rough), 'All players, Magic, sunrise.');
+  assert.equal(at(snap(0, []), { kind: 'sunset', ids: [] }, rough), 'All players, Magic, sunset.');
+});
+
 test('jammed, no position is told', () => {
   assert.deepEqual(fly([snap(0, []), snap(1, [foe({ z: 10 * NM })], { jam: 1 })])[1], []);
 });

@@ -2,7 +2,7 @@
 // Brevity wording after ATP 1-02.1; distances are always nautical miles and feet, as on the radio.
 import { aspect, bearing, braa, groups, isAir, type Picture, type Point, type Track } from './scope.ts';
 
-export type Kind = 'missile' | 'threat' | 'merged' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'weapon' | 'splash' | 'sam' | 'ground' | 'checkin' | 'tower' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer' | 'mine' | 'test';
+export type Kind = 'missile' | 'threat' | 'merged' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'weapon' | 'splash' | 'sam' | 'ground' | 'checkin' | 'tower' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer' | 'mine' | 'sunrise' | 'sunset' | 'test';
 /** step: which line of an exchange; ids then hold your aircraft. */
 export type Step = 'radio' | 'up' | 'taxi' | 'takeoff' | 'handoff' | 'rtb' | 'inbound' | 'parked' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer';
 export type Call = { kind: Kind; ids: number[]; step?: Step };
@@ -24,7 +24,7 @@ export type Memory = { mission: number; time: number; started: boolean; pictured
   mayday: number | null; bingo: number | null; armed: number | null; mud: Map<number, number>; singers: Set<number> };
 
 /** Lower goes first; the first two also cut off what is being said. */
-export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, bogey: 3, declare: 3, weapon: 3, splash: 3, sam: 2, picture: 4, ground: 4, checkin: 3, tower: 3, mine: 3, bingo: 3, winchester: 3, mayday: 1, mud: 3, singer: 3, new: 5, faded: 6, test: 3 };
+export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, bogey: 3, declare: 3, weapon: 3, splash: 3, sam: 2, picture: 4, ground: 4, checkin: 3, tower: 3, mine: 3, bingo: 3, winchester: 3, mayday: 1, mud: 3, singer: 3, new: 5, faded: 6, sunrise: 2.5, sunset: 2.5, test: 3 };
 
 /** Where a call stands in the queue: your own mayday goes with the answer to it, ahead of the rest. */
 export const rank = (call: Call) => (call.step === 'mayday' ? PRIORITY.mayday : PRIORITY[call.kind]);
@@ -204,6 +204,8 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
   const me = meOf(picture);
   const open = `${setup.you}, ${setup.us},`;
   if (call.kind === 'test') return `${open} radio check, how do you read?`;
+  // On and off station: the controller says so whatever else holds or jams it.
+  if (call.kind === 'sunrise' || call.kind === 'sunset') return `All players, ${setup.us}, ${call.kind}.`;
   if (call.step) return exchange(call, picture, setup);
   if (setup.hold) return null;
   if (call.kind === 'missile') {

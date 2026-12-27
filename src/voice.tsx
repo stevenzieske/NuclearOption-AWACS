@@ -30,6 +30,8 @@ const CALLS: [Kind, string][] = [
   ['mud', 'Mud'],
   ['singer', 'Singer'],
   ['mine', 'My side of the radio'],
+  ['sunrise', 'Sunrise'],
+  ['sunset', 'Sunset'],
 ];
 
 /** You and the tower get voices that are clearly not the controller's, or each other's. */
@@ -83,7 +85,7 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
         buffer = await context.decodeAudioData(await reply.arrayBuffer());
         if (signal.aborted) return;
         // Jammed while the voice was being made: the words may tell what the scope no longer does, so make them again.
-        if (picture.jam > 0 || now.current.picture.jam === 0 || ['declare', 'test', 'weapon', 'splash', 'mine', 'tower', 'bingo', 'winchester', 'mud', 'singer'].includes(call.kind)) {
+        if (picture.jam > 0 || now.current.picture.jam === 0 || ['declare', 'test', 'weapon', 'splash', 'mine', 'tower', 'bingo', 'winchester', 'mud', 'singer', 'sunrise', 'sunset'].includes(call.kind)) {
           text = words;
           levels = now.current.levels;
           break;
@@ -120,13 +122,28 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
     memory.current = newMemory();
     queue.current!.clear();
   }, [feed, picture.mission]);
+  // Sunrise when the controller comes on station, sunset when it leaves: the voice stopped, or the mission over.
+  const station = useRef(false);
+  const flying = useRef(0);
+  const announce = (kind: 'sunrise' | 'sunset') => {
+    station.current = kind === 'sunrise';
+    queue.current!.add([{ kind, ids: [] }]);
+  };
+  useEffect(() => {
+    const was = flying.current;
+    flying.current = picture.mission;
+    if (!on) return;
+    if (was && !picture.mission) {
+      if (station.current) announce('sunset');
+    } else if (!station.current) announce('sunrise');
+  }, [on, picture.mission]);
   useEffect(() => {
     if (on && picture.mission) queue.current!.add(watch(memory.current, picture, setup));
   }, [picture, on]);
   // Positions stop being told the moment the jamming starts.
   const jammed = picture.jam > 0;
   useEffect(() => {
-    if (jammed) queue.current!.cut((call) => !['declare', 'missile', 'test', 'weapon', 'splash', 'mine', 'tower', 'bingo', 'winchester', 'mayday', 'mud', 'singer'].includes(call.kind));
+    if (jammed) queue.current!.cut((call) => !['declare', 'missile', 'test', 'weapon', 'splash', 'mine', 'tower', 'bingo', 'winchester', 'mayday', 'mud', 'singer', 'sunrise', 'sunset'].includes(call.kind));
   }, [jammed]);
   useEffect(() => () => (queue.current!.clear(), trial.current!.clear()), []);
 
@@ -151,6 +168,7 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
     memory.current = newMemory();
     queue.current!.clear();
     setProblem('');
+    if (on && station.current) announce('sunset');
     setOn(!on);
     setWanted(!on);
   };
