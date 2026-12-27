@@ -44,3 +44,7 @@ Then open `voice/out/listen.html`. Threat and missile calls are delivered urgent
 ## Uninstall
 
 Delete `BepInEx/`, `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version` and `changelog.txt` from the game folder and remove the launch option.
+
+## License
+
+GPL-3.0, see `LICENSE`. The Plus Jakarta Sans fonts in `src/ds` are under the SIL Open Font License (`src/ds/OFL-LICENSE.txt`).
