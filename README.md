@@ -45,13 +45,52 @@ The scope keeps trying until the game is there, so nothing needs reloading. Whil
 
 ## The controller's voice
 
-The scope speaks through a small service on this computer (Pocket TTS, on the CPU; needs `ffmpeg`).
+The scope speaks through a small service on this computer (Pocket TTS, on the CPU; needs `ffmpeg`). `start.sh` runs it with the game; without that, start it yourself:
 
 ```bash
 cd voice && uv sync && uv run python serve.py
 ```
 
-Then press **Start voice** on the scope. The controller calls the picture, new and pop-up groups, threats, merges, faded groups and missiles; when you attack it acknowledges your weapons, calls a splash and warns of air defences, and can add a ground picture (off until ticked). Calls are queued and never talk over each other; a missile or threat cuts off a lesser one. **Settings** picks the voice (with **Play** to try it), volume, background sounds, callsigns, urgent delivery, which calls are made and how often the picture is repeated. It says only what the scope shows. While the game is paused the voice stops, and continues afterwards. With **Bullseye** unticked it says nothing until you are spawned. Spawning gets a radio check and taking off a check-in; until then the controller says nothing else, missile warnings included. A missile warning names how the missile guides (heat seeker, active radar and so on). A tower clears you to taxi, take off and land at your side's airbases and hands you over; it takes lowering the gear as the sign that you are coming home. Your side is spoken in a second voice, the tower in a third; each can be switched off. The controller says sunrise when it comes on and sunset when you stop the voice or the mission ends. You also report bingo fuel (25 % unless set otherwise), winchester, mud and singer, and mayday after ejecting in the air (not once landed, which ends the sortie). A call takes about a quarter of its length to start.
+Then press **Start voice** on the scope. A call takes about a quarter of its length to start.
+
+### What you hear
+
+| Calls | When |
+|---|---|
+| Sunrise, sunset | the controller comes on; you stop the voice, close the scope or the mission ends |
+| Radio check, check-in | you spawn; you take off |
+| Tower and handoffs | taxi, takeoff and landing at your side's airbases |
+| Picture | after the check-in, then regularly |
+| New and pop-up group, faded | a hostile group appears or is lost |
+| Threat, merged | a hostile group comes close |
+| Missile | one is coming at you, with how it guides (heat seeker, active radar and so on) |
+| Weapon release, splash | you shoot; your target goes down |
+| SAM | you come within reach of an air defence |
+| Ground picture | with the picture, off until ticked |
+
+You report these yourself, and the controller answers:
+
+| Report | When |
+|---|---|
+| Bingo | fuel is down to 25 %, or what you set |
+| Winchester | your last missile, bomb or rocket is gone |
+| Mud | an enemy ground radar targets you |
+| Singer | a radar-guided missile is launched at you from the surface |
+| Mayday | you eject in the air (ejecting once landed ends the sortie quietly) |
+
+### How it behaves
+
+- It says only what the scope shows.
+- Until your check-in the controller says nothing but sunrise and sunset, missile warnings included.
+- Calls are queued and never talk over each other; a missile or threat cuts off a lesser one.
+- While the game is paused the voice stops, and continues afterwards.
+- With **Bullseye** unticked it says nothing until you are spawned.
+- Lowering the gear near your base tells the tower you are coming home.
+- You and the tower have voices of their own.
+
+### Settings
+
+**Settings** on the scope picks the voice (with **Play** to try it), volume, background sounds, callsigns, urgent delivery, how often the picture is repeated and the bingo fuel. Every type of call can be switched off.
 
 ## Develop
 
