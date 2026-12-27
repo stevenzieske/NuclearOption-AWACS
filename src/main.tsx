@@ -213,7 +213,8 @@ function App() {
             bullseye={eye}
             hooked={hooked}
             onPick={(id, at) => {
-              if (!setting) return setHooked(id);
+              // No bullseye to set once you have spawned with it switched off.
+              if (!setting || !eye) return setHooked(id);
               setEyes({ ...eyes, [map?.name ?? '']: at });
               setSetting(false);
             }}
@@ -282,8 +283,8 @@ function App() {
               <span class="field-label">Map brightness</span>
               <input type="range" min="0" max="1" step="0.05" value={brightness} onInput={(e) => setBrightness(Number(e.currentTarget.value))} />
             </label>
-            <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting} disabled={!eye} onClick={() => setSetting(!setting)}>
-              {setting ? 'Click the scope' : 'Set bullseye'}
+            <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting && !!eye} disabled={!eye} onClick={() => setSetting(!setting)}>
+              {setting && eye ? 'Click the scope' : 'Set bullseye'}
             </button>
           </section>
           <section class="list">

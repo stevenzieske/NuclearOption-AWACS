@@ -91,11 +91,14 @@
   }
 
   async function play(voiceData, i) {
+    const mine = run;
     await context.resume();
     const decode = (base64) => context.decodeAudioData(bytes(base64));
     // The colleague is the next voice reading some other call.
     const next = data.voices[(data.voices.indexOf(voiceData) + 1) % data.voices.length];
     const [buffer, other] = await Promise.all([decode(voiceData.clips[i]), decode(next.clips[(i + 7) % next.clips.length])]);
+    // Stopped, or another call picked, while this one was still being decoded.
+    if (mine !== run) return;
     const sources = transmit(context, buffer, other, levels, document.getElementById('radio').checked, context.currentTime + 0.05);
     playing.push(...sources);
     return new Promise((resolve) => (sources[0].onended = () => setTimeout(resolve, 600)));

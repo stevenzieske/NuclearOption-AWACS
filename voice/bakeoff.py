@@ -5,11 +5,16 @@ uv run --project qwen python bakeoff.py qwen     adds Qwen3-TTS (4.5 GB model, s
 python3 bakeoff.py --check         needs nothing: a page of test tones, to check the harness
 python3 bakeoff.py --page          puts the calls already in out/listen.html into the current page.html
 """
-import base64, io, json, math, os, random, re, struct, subprocess, sys, time, urllib.request, wave
+import base64, hashlib, io, json, math, os, random, re, struct, subprocess, sys, time, urllib.request, wave
 from pathlib import Path
 
 HERE = Path(__file__).parent
 KOKORO = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
+# A community conversion: only these exact files are loaded.
+SHA256 = {
+    "kokoro-v1.0.onnx": "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5",
+    "voices-v1.0.bin": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+}
 VOICES = {
     "Kokoro female": ["af_heart", "af_bella"],
     "Kokoro male": ["am_michael", "am_fenrir"],
@@ -69,11 +74,11 @@ def merge(old, new):
 
 
 def saved():
-    """The voices already in out/listen.html."""
+    """The calls and voices already in out/listen.html."""
     file = HERE / "out" / "listen.html"
     if not file.exists():
-        return []
-    return json.loads(re.search(r"const data = (\{.*\});\n", file.read_text()).group(1))["voices"]
+        return {"calls": [], "voices": []}
+    return json.loads(re.search(r"const data = (\{.*\});\n", file.read_text()).group(1))
 
 
 def read_calls(text):
@@ -100,11 +105,13 @@ def kokoro(names, calls):
 
     models = HERE / "models"
     models.mkdir(exist_ok=True)
-    for file in ("kokoro-v1.0.onnx", "voices-v1.0.bin"):
+    for file, digest in SHA256.items():
         if not (models / file).exists():
             print("downloading", file)
             urllib.request.urlretrieve(KOKORO + file, models / (file + ".part"))
             (models / (file + ".part")).rename(models / file)
+        if hashlib.sha256((models / file).read_bytes()).hexdigest() != digest:
+            sys.exit(f"models/{file} is not the expected file; delete it and run this again")
     model = Kokoro(str(models / "kokoro-v1.0.onnx"), str(models / "voices-v1.0.bin"))
     model.create("Warm up.", voice=names[0])
     for name in names:
@@ -196,8 +203,17 @@ if __name__ == "__main__":
         html = check()
     else:
         calls = read_calls((HERE / "calls.txt").read_text())
-        engines = [] if "--page" in sys.argv else sys.argv[1:] or ["kokoro", "pocket"]
-        html = page(calls, merge(saved(), speak(calls, engines)))
+        old = saved()
+        if "--page" in sys.argv:
+            # The clips belong to the calls they were made from, so those stay.
+            html = page(old["calls"], old["voices"])
+        else:
+            engines = sys.argv[1:] or ["kokoro", "pocket"]
+            if unknown := set(engines) - {"kokoro", "pocket", "qwen"}:
+                sys.exit(f"unknown engine: {', '.join(unknown)}")
+            # Clips of other calls would play under the wrong line: drop them.
+            keep = old["voices"] if old["calls"] == calls else []
+            html = page(calls, merge(keep, speak(calls, engines)))
     out = HERE / "out"
     out.mkdir(exist_ok=True)
     (out / ("check.html" if testing else "listen.html")).write_text(html)
