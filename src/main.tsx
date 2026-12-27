@@ -37,7 +37,7 @@ function App() {
   const [metric, setMetric] = useStored('awacs.metric', false);
   const [brightness, setBrightness] = useStored('awacs.brightness', 0.45);
   const [vector, setVector] = useStored('awacs.vector', 30);
-  // Off: every position is given from your own aircraft. The call engine is to read this too.
+  // Off: positions come from your own aircraft, and from the bullseye only while you have none. The call engine is to read this too.
   const [bulls, setBulls] = useStored('awacs.bulls', true);
   const [show, setShow] = useStored<Show>('awacs.show', { blocks: true, groups: true, rings: true, neutral: false, ground: false, buildings: false });
   const [eyes, setEyes] = useStored<Record<string, Point>>('awacs.bullseye', {});
@@ -135,13 +135,13 @@ function App() {
   };
 
   const me = picture.me === null ? undefined : picture.tracks.get(picture.me);
-  const eye = bulls ? (eyes[map?.name ?? ''] ?? { x: 0, z: 0 }) : null;
-  // Where positions are told from: you, else the bullseye; null when you have neither.
-  const from = me ?? eye;
+  const eye = bulls || !me ? (eyes[map?.name ?? ''] ?? { x: 0, z: 0 }) : null;
+  // Where positions are told from: you, else the bullseye (there is always one while you are not spawned).
+  const from = me ?? eye!;
   const track = hooked === null ? undefined : picture.tracks.get(hooked);
   const listed = [...picture.tracks.values()]
     .filter((t) => t.id !== picture.me && shows(t, show))
-    .map((t) => ({ t, at: from && braa(from, t) }))
+    .map((t) => ({ t, at: braa(from, t) }))
     // By side and number, not by distance: a row must not move away from under the pointer.
     .sort((a, b) => Number(b.t.side === 'hostile') - Number(a.t.side === 'hostile') || a.t.id - b.t.id);
   const jammed = picture.jam > 0;
@@ -221,7 +221,7 @@ function App() {
           <div class="notes" aria-live="assertive">
             {incoming.map((t) => (
               <p class="note note-danger">
-                Missile inbound{jammed || !from ? '' : `: ${degrees(braa(from, t).bearing)}, ${distance(braa(from, t).miles, metric)}`}
+                Missile inbound{jammed ? '' : `: ${degrees(braa(from, t).bearing)}, ${distance(braa(from, t).miles, metric)}`}
               </p>
             ))}
             {picture.jam > 0 && <p class="note">Jammed: positions are scattered, bearings and ranges are withheld.</p>}
@@ -282,7 +282,7 @@ function App() {
               <span class="field-label">Map brightness</span>
               <input type="range" min="0" max="1" step="0.05" value={brightness} onInput={(e) => setBrightness(Number(e.currentTarget.value))} />
             </label>
-            <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting} disabled={!bulls} onClick={() => setSetting(!setting)}>
+            <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting} disabled={!eye} onClick={() => setSetting(!setting)}>
               {setting ? 'Click the scope' : 'Set bullseye'}
             </button>
           </section>
@@ -295,7 +295,7 @@ function App() {
                     <span class={`dot ${t.side}`} /> {t.id} {t.name}
                   </button>
                   <strong class="num">
-                    {jammed ? 'jammed' : at ? `${degrees(at.bearing)} / ${distance(at.miles, metric)}` : '—'}
+                    {jammed ? 'jammed' : `${degrees(at.bearing)} / ${distance(at.miles, metric)}`}
                   </strong>
                 </li>
               ))}
@@ -308,7 +308,7 @@ function App() {
         <span class="num">
           {count('own')} own · {count('hostile')} hostile · {count('neutral')} neutral
         </span>
-        <span>{me ? 'Ranges from you' : bulls ? 'Ranges from bullseye' : 'No own aircraft'}</span>
+        <span>{me ? 'Ranges from you' : 'Ranges from bullseye'}</span>
       </footer>
     </div>
   );
