@@ -119,6 +119,8 @@ Each has its own switch in the settings; ground picture starts off. Nothing is s
 
 Built 2026-12-27, not yet tried in flight. On spawning on the ground: "Magic, Viper one one, radio check." / "loud and clear." Above 15 m over ground: "checking in, airborne, angels ..." / "radar contact, bullseye ...", then the picture. Your side is spoken by a second voice. Switches: "Check-in" and "My side of the radio".
 
+Until the check-in the controller says nothing else, missile warnings included. A missile warning names the guidance from the warning receiver: heat seeker, active radar, semi active radar, anti radar, optical or laser guided.
+
 Tower (switch "Tower and handoffs"), at your side's airbases within 10 nm, in a third voice: "ready for taxi" / "taxi to runway" on spawning; "cleared for takeoff" once lined up; "airborne, contact Magic" before the check-in. Gear down after it was up: "returning to base" / "contact Tower", "gear down, full stop" / "cleared to land", and "welcome back" on touchdown. Aircraft with fixed skids get no landing calls.
 
 ## Your reports

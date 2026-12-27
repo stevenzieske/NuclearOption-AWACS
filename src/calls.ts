@@ -26,12 +26,15 @@ export type Memory = { mission: number; time: number; started: boolean; pictured
 /** Lower goes first; the first two also cut off what is being said. */
 export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, bogey: 3, declare: 3, weapon: 3, splash: 3, sam: 2, picture: 4, ground: 4, checkin: 3, tower: 3, mine: 3, bingo: 3, winchester: 3, mayday: 1, mud: 3, singer: 3, new: 5, faded: 6, sunrise: 2.5, sunset: 2.5, test: 3 };
 
-/** Where a call stands in the queue: your own mayday goes with the answer to it, ahead of the rest. */
-export const rank = (call: Call) => (call.step === 'mayday' ? PRIORITY.mayday : PRIORITY[call.kind]);
+/** Where a call stands in the queue: your own mayday goes with the answer to it, ahead of the rest. The handoff and
+ * check-in come before anything the controller tells, save a missile. */
+export const rank = (call: Call) => (call.step === 'mayday' ? PRIORITY.mayday : call.step === 'up' || call.step === 'handoff' ? 0.5 : PRIORITY[call.kind]);
 
 const THREAT = 15;
 const POPUP = 20;
 const MERGE = 3;
+/** What the warning receiver knows about a missile, and so how to defend. */
+const GUIDANCE: Record<string, string> = { IR: 'Heat seeker', ARH: 'Active radar', SARH: 'Semi active radar', ARAD: 'Anti radar', Optical: 'Optical', Laser: 'Laser guided' };
 /** Metres above the ground that count as airborne. */
 const AIRBORNE = 15;
 // shortcut: air defences reaching less than this are left out as guns, not missiles; set it from a flight that shows the real values.
@@ -211,7 +214,8 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
   if (call.kind === 'missile') {
     const t = picture.tracks.get(call.ids[0]);
     if (!me || !picture.incoming.includes(call.ids[0])) return null;
-    return `${setup.you}! Missile!${t && !picture.jam ? ` ${capital(cardinal(bearing(me, t)))}!` : ''}`;
+    const how = GUIDANCE[picture.seekers?.[call.ids[0]] ?? ''];
+    return `${setup.you}! Missile!${how ? ` ${how}!` : ''}${t && !picture.jam ? ` ${capital(cardinal(bearing(me, t)))}!` : ''}`;
   }
   if (call.kind === 'declare') {
     const t = picture.tracks.get(call.ids[0]);
@@ -279,11 +283,51 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
   memory.time = picture.time;
   const me = meOf(picture);
   const calls: Call[] = [...mayday];
+  const made = (kind: Kind) => !setup.off?.includes(kind);
+  // Spawning, taking off and coming home: your line and the answer. A new aircraft starts over.
+  // A recording without the height counts as airborne.
+  if (me && (setup.checkin || setup.tower)) {
+    const up = (picture.agl ?? Infinity) > AIRBORNE;
+    const say_ = (kind: 'checkin' | 'tower', step: Step, answerOnly = false) => {
+      if (!made(kind)) return;
+      const lines: Call[] = [{ kind: 'mine', ids: [me.id], step }, { kind, ids: [me.id], step }];
+      // You call first, except at the handoff, which you acknowledge.
+      if (step === 'handoff') lines.reverse();
+      calls.push(...lines.filter((line) => line.kind !== 'mine' || (!answerOnly && made('mine'))));
+    };
+    const towered = setup.tower && made('tower');
+    if (memory.greeted !== me.id) {
+      Object.assign(memory, { greeted: me.id, checked: null, tower: null, grounded: !up, gearWasUp: false });
+      if (!up) {
+        if (setup.checkin) say_('checkin', 'radio');
+        if (towered && field(picture, 'takeoff')) say_('tower', 'taxi'), (memory.tower = 'taxi');
+      }
+    }
+    if (!up && towered && memory.tower === 'taxi' && linedUp(picture)) say_('tower', 'takeoff'), (memory.tower = 'takeoff');
+    if (up && memory.checked !== me.id) {
+      if (towered && memory.grounded && memory.tower) say_('tower', 'handoff');
+      memory.tower = null;
+      memory.checked = me.id;
+      // The picture follows the check-in.
+      if (setup.checkin && made('checkin')) say_('checkin', 'up'), (memory.started = false);
+    }
+    // Home again: the gear comes down near a base of yours. Gear up again is a go-around.
+    if (towered && up && picture.gear && memory.tower === null && memory.gearWasUp && field(picture, 'landing')) {
+      if (setup.checkin) say_('checkin', 'rtb');
+      say_('tower', 'inbound');
+      memory.tower = 'inbound';
+    }
+    if (up && picture.gear === false) (memory.gearWasUp = true), (memory.tower = null);
+    if (memory.tower === 'inbound' && (picture.agl ?? Infinity) <= 3 && (me.speed ?? Infinity) < 60) say_('tower', 'parked', true), (memory.tower = 'parked');
+  }
+  // With the check-in on, the controller says nothing before it: only you and the tower are heard. What happens
+  // meanwhile is not marked as told, so it is called afterwards.
+  const waiting = setup.checkin && made('checkin') && memory.checked !== me?.id;
+  if (waiting) return calls.filter((call) => made(call.kind)).sort((a, b) => rank(a) - rank(b));
   for (const id of picture.incoming) {
     if (!memory.missiles.has(id)) calls.push({ kind: 'missile', ids: [id] });
     memory.missiles.add(id);
   }
-  const made = (kind: Kind) => !setup.off?.includes(kind);
 
   // Your weapons. A new one is held back until no other has left for a moment, so a salvo is one call.
   for (const t of picture.tracks.values()) {
@@ -349,48 +393,10 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
     memory.merged.clear();
     return calls.filter((call) => made(call.kind)).sort((a, b) => rank(a) - rank(b));
   }
-  // Spawning, taking off and coming home: your line and the answer. A new aircraft starts over.
-  // A recording without the height counts as airborne.
-  if (me && (setup.checkin || setup.tower)) {
-    const up = (picture.agl ?? Infinity) > AIRBORNE;
-    const say_ = (kind: 'checkin' | 'tower', step: Step, answerOnly = false) => {
-      if (!made(kind)) return;
-      const lines: Call[] = [{ kind: 'mine', ids: [me.id], step }, { kind, ids: [me.id], step }];
-      // You call first, except at the handoff, which you acknowledge.
-      if (step === 'handoff') lines.reverse();
-      calls.push(...lines.filter((line) => line.kind !== 'mine' || (!answerOnly && made('mine'))));
-    };
-    const towered = setup.tower && made('tower');
-    if (memory.greeted !== me.id) {
-      Object.assign(memory, { greeted: me.id, checked: null, tower: null, grounded: !up, gearWasUp: false });
-      if (!up) {
-        if (setup.checkin) say_('checkin', 'radio');
-        if (towered && field(picture, 'takeoff')) say_('tower', 'taxi'), (memory.tower = 'taxi');
-      }
-    }
-    if (!up && towered && memory.tower === 'taxi' && linedUp(picture)) say_('tower', 'takeoff'), (memory.tower = 'takeoff');
-    if (up && memory.checked !== me.id) {
-      if (towered && memory.grounded && memory.tower) say_('tower', 'handoff');
-      memory.tower = null;
-      memory.checked = me.id;
-      // The picture follows the check-in.
-      if (setup.checkin && made('checkin')) say_('checkin', 'up'), (memory.started = false);
-    }
-    // Home again: the gear comes down near a base of yours. Gear up again is a go-around.
-    if (towered && up && picture.gear && memory.tower === null && memory.gearWasUp && field(picture, 'landing')) {
-      if (setup.checkin) say_('checkin', 'rtb');
-      say_('tower', 'inbound');
-      memory.tower = 'inbound';
-    }
-    if (up && picture.gear === false) (memory.gearWasUp = true), (memory.tower = null);
-    if (memory.tower === 'inbound' && (picture.agl ?? Infinity) <= 3 && (me.speed ?? Infinity) < 60) say_('tower', 'parked', true), (memory.tower = 'parked');
-  }
-  // Until then the controller holds the picture.
-  const waiting = setup.checkin && made('checkin') && memory.checked !== me?.id;
   // Spread so the calls do not come like clockwork. Worked out each time, so a changed setting applies at once.
-  const first = !memory.started && !waiting;
+  const first = !memory.started;
   memory.started ||= first;
-  const due = !waiting && setup.every && picture.time >= memory.pictured + Math.max(0.5, setup.every.minutes + memory.roll * setup.every.spread) * 60;
+  const due = setup.every && picture.time >= memory.pictured + Math.max(0.5, setup.every.minutes + memory.roll * setup.every.spread) * 60;
   if (first || due) {
     calls.push({ kind: 'picture', ids: [] });
     if (setup.ground) calls.push({ kind: 'ground', ids: [] });

@@ -281,3 +281,30 @@ test('the first call waits for a voice service still loading', async () => {
   assert.equal(await retry(async () => (++asked < 3 ? Promise.reject(new Error('refused')) : 'ok'), signal, 5, 0), 'ok');
   await assert.rejects(retry(() => Promise.reject(new Error('refused')), signal, 2, 0), /refused/);
 });
+
+test('with the check-in on, the controller says nothing before it, missiles included', () => {
+  const on = { ...setup, checkin: true };
+  const down = { agl: 2, incoming: [2] };
+  const close = foe({ z: 2 * NM });
+  const calls = fly([snap(0, [close], down), snap(1, [close], down), snap(9, [close], { agl: 450, incoming: [2] })], on);
+  assert.deepEqual(calls[0], ['Magic, Viper one one, radio check.', 'Viper one one, Magic, loud and clear.']);
+  assert.deepEqual(calls[1], []);
+  // The check-in first, then what is waiting, the missile ahead.
+  assert.deepEqual(calls[2]!.slice(0, 2), ['Viper one one! Missile! North!', 'Magic, Viper one one, checking in, airborne, angels one zero.']);
+  // Not spawned yet: nothing to check in with, so nothing is said.
+  assert.deepEqual(fly([snap(0, [foe()], { me: null })], on)[0], []);
+});
+
+test('a jammed scope does not hold the check-in', () => {
+  const calls = fly([snap(0, [], { agl: 450, jam: 1, incoming: [] })], { ...setup, checkin: true });
+  assert.equal(calls[0].length, 2);
+});
+
+test('a missile warning names how the missile guides', () => {
+  const threat = foe({ z: 5 * NM, kind: 'missile' });
+  for (const [seeker, words] of [['IR', 'Heat seeker'], ['ARH', 'Active radar'], ['SARH', 'Semi active radar'], ['ARAD', 'Anti radar'], ['Optical', 'Optical'], ['Laser', 'Laser guided']])
+    assert.equal(at(snap(0, [threat], { incoming: [2], seekers: { 2: seeker } }), { kind: 'missile', ids: [2] }), `Viper one one! Missile! ${words}! North!`);
+  assert.equal(at(snap(0, [threat], { incoming: [2], seekers: { 2: 'INS' } }), { kind: 'missile', ids: [2] }), 'Viper one one! Missile! North!');
+  // Jammed, the warning receiver still knows what is coming.
+  assert.equal(at(snap(0, [threat], { jam: 1, incoming: [2], seekers: { 2: 'IR' } }), { kind: 'missile', ids: [2] }), 'Viper one one! Missile! Heat seeker!');
+});

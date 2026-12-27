@@ -104,6 +104,7 @@ public class Plugin : BaseUnityPlugin
         var gear = false;
         var hud = SceneSingleton<CombatHUD>.i;
         var singer = new JArray();
+        var seekers = new JObject();
         var mud = new JArray();
         float? fuel = null;
         int? ammo = null;
@@ -137,6 +138,8 @@ public class Plugin : BaseUnityPlugin
                     {
                         missiles.Add(missile);
                         incoming.Add(missile.persistentID.Id);
+                        // What the warning names: how it guides, which decides how you defend.
+                        seekers[missile.persistentID.Id.ToString()] = missile.GetSeekerType();
                         if (FromSurface(missile)) singer.Add(missile.persistentID.Id);
                     }
             if (hud != null)
@@ -184,6 +187,7 @@ public class Plugin : BaseUnityPlugin
             ["ejected"] = ejected,
             ["mud"] = mud,
             ["singer"] = singer,
+            ["seekers"] = seekers,
             // Height above the ground: the check-in waits until you are in the air.
             ["agl"] = agl == null ? (double?)null : Math.Round(agl.Value, 1),
             ["targets"] = targets,
