@@ -83,6 +83,34 @@ Rules:
 
 To do later: **player requests.** The player asks for a call (`BOGEY DOPE`, `DECLARE`, `PICTURE`) and the controller answers. The wording for bogey dope and declare exists and is tested in `src/calls.ts`; there is no way to ask yet.
 
+## Ground attack and weapon calls
+
+Planned 2026-12-27, not built. A real AWACS says little about ground targets (a JTAC or FAC(A) runs the attack) and the weapon words are the pilot's. The controller here acknowledges them and adds what a game needs.
+
+| Call | When | Said (position as in the other calls) |
+|---|---|---|
+| Weapon | you fire a missile or release a bomb; a salvo is one call | "Viper one one, Magic, copy, rifle, two." |
+| Splash | your weapon is gone and so is its target | "Viper one one, Magic, splash one." |
+| SAM | you come inside the anti-air reach of a known hostile vehicle or ship; once per site until you leave | "Viper one one, Magic, SAM, bullseye two seven zero, fifteen, threatening." |
+| Ground picture | with the regular picture, if switched on | "Ground picture, two groups. Group one, ..." (the three nearest) |
+
+The word follows the weapon: `magnum` anti-radiation seeker, `fox one` / `two` / `three` air-to-air (semi-active radar, heat, active radar), `bruiser` air-to-surface at a ship, `pickle` bomb, `rifle` any other missile. Guns are not called.
+
+Data, read from the game code (build `11f64f2adfb3`), not yet seen in flight:
+
+- Own missiles are in `factionUnits`, which the mod already reads. `Missile.ownerID` says they are yours, `Missile.targetID` what they go for.
+- `Missile.GetWeaponInfo()` gives the bomb flags and what the weapon is good against; `GetSeekerType()` gives `IR`, `ARH`, `SARH`, `ARAD` or `Optical`.
+- `Unit.GetMaxRangeAntiAir()` gives a vehicle's or ship's anti-air reach.
+
+Build in this order, each step tried before the next:
+
+1. Mod: send `weapon` and `target` on your own missiles, `reach` on hostile vehicles and ships. Record a flight with a few releases and a SAM site, and check that bombs and missiles appear and what the reach values are.
+2. Weapon and splash calls.
+3. SAM calls. Short-range guns may need leaving out; step 1 shows it.
+4. Ground picture.
+
+Each has its own switch in the settings; ground picture starts off. Nothing is said about a target your map does not show, and a miss stays silent: the game does not tell the map why a weapon ended. A target someone else destroys while your weapon is on it still gets your splash.
+
 ## Voice
 
 Runs on the CPU, so the game keeps the GPU (this PC: RX 7900, 32 threads). The scope page plays the sound, after one click to allow audio.
