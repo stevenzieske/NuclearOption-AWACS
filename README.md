@@ -36,9 +36,10 @@ Picks the controller's voices by ear. `uv sync` and the models are about 1 GB of
 
 ```bash
 cd voice && uv sync && uv run python bakeoff.py
+uv run --project qwen python bakeoff.py qwen    # adds Qwen3-TTS: another 4.5 GB
 ```
 
-Then open `voice/out/listen.html`. It has a volume slider for each background sound: radio static, cabin noise, crew chatter and squelch clicks. They are generated in the page. `python3 voice/bakeoff.py --check` checks the harness without any download.
+Then open `voice/out/listen.html`. Threat and missile calls are delivered urgently, new-group and merged calls with more energy, and no two lines quite alike (needs `ffmpeg`). The page has a volume slider for each background sound: radio static, cabin noise, crew chatter and squelch clicks. They are generated in the page. `python3 voice/bakeoff.py --check` checks the harness without any download.
 
 ## Uninstall
 

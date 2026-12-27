@@ -5,12 +5,12 @@ bogey | Viper one one, Magic, group bra two seven zero, fifteen, eight thousand,
 bogey | Viper one one, Magic, group bra zero niner zero, four two, angels two five, flank east, hostile.
 declare | Viper one one, Magic, hostile.
 declare | Viper one one, Magic, friendly.
-threat | Viper one one, Magic, threat! Group bra three five zero, eight, three thousand, hot, hostile.
-threat | Viper one one, threat south, five miles, hot!
-new | Viper one one, Magic, new group, bullseye two two five, fifteen, one two thousand, hostile.
-new | Viper one one, Magic, pop up group, bra zero one zero, six, low, hostile.
-merged | Viper one one, merged.
-merged | Viper one one, Magic, merged, two contacts.
+threat | Viper one one! Magic! Threat! Group bra three five zero, eight, three thousand, hot, hostile!
+threat | Viper one one! Threat south! Five miles! Hot!
+new | Viper one one, Magic, new group! Bullseye two two five, fifteen, one two thousand, hostile.
+new | Viper one one, Magic, pop up group! Bra zero one zero, six, low, hostile!
+merged | Viper one one! Merged!
+merged | Viper one one! Merged! Two contacts!
 faded | Magic, group faded, bullseye zero four zero, thirty.
 faded | Magic, south group faded.
-missile | Viper one one, missile, south east, break right!
+missile | Viper one one! Missile! South east! Break right!
