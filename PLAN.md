@@ -113,7 +113,7 @@ Each has its own switch in the settings; ground picture starts off. Nothing is s
 
 ## Start with the game
 
-`start.sh` as a Steam launch option: voice service, scope page, token. Without it everything can still be started by hand.
+`start.sh` (on Windows `start.bat`, not tested) as a Steam launch option: voice service, scope page, token. Without it everything can still be started by hand.
 
 ## Check-in
 
