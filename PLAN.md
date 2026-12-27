@@ -29,11 +29,12 @@ The rule is what the in-game map shows. The mod is the only place that filters: 
 
 - Side: only `GameManager.GetLocalHQ`. No local side, nothing is sent. On a side or mission change, history, call queue and kept events are cleared.
 - Send your own faction's units, plus the entries of your `FactionHQ.trackingDatabase`. Skip units the map skips (`disabled`, `mapIconSize <= 0`).
-- Position of a hostile: the true position only while `TrackingInfo.Observed()` is true, as the map does. Otherwise repeat the last one sent. Send `observed` and the age.
+- Position of a hostile: the true position only while `TrackingInfo.Observed()` is true, as the map does. Otherwise `TrackingInfo.lastKnownPosition`, which is what the map draws. Send `observed` and the age.
 - Do not use `GetPosition()` / `TryGetKnownPosition` alone: they return the true position for 4 s after a spot.
 - Heading and speed are computed from the positions sent.
 - Lost tracks: the database seems to keep an entry until the unit dies or changes side. So `FADED`, reacquire and dropping a track go by `Observed()` and age. A removed entry is never called and never vanishes at once, or you would learn of a kill you did not see.
-- Missiles: those with a map icon, plus `MissileWarning.knownMissiles` of your aircraft.
+- Missiles: those with a map icon, plus `MissileWarning.knownMissiles` of your aircraft, which the map draws at their true position. Skip dismounted pilots when the map hides them.
+- Joining a server late, the server's spot times are ahead of your clock: ages come out negative and `Observed()` stays true for a while, as on the map. Age and fade logic must handle that.
 - Jamming: while `CombatHUD.jamAccumulation > 0` the map scatters its icons. Send the value; the scope degrades and holds position calls.
 - Test: a recorded snapshot, and a side-by-side check with the in-game map with radar on, off and jammed. Repeat it after each game update.
 
