@@ -45,7 +45,7 @@ aside form .input { flex: 1; }
   main { flex: none; height: 60%; }
   aside { width: 100%; flex: 1; border-left: 0; border-top: 1px solid var(--border); }
 }
-.voice .requests { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.voice .requests { display: grid; grid-template-columns: repeat(3, auto); gap: 4px; }
 .voice .requests .btn { padding-inline: 2px; }
 /* Room for the longest call, so what is below never moves when one is said. */
 .voice .said { height: 7.5em; overflow-y: auto; }
