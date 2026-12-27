@@ -4,6 +4,10 @@ A live AWACS scope for [Nuclear Option](https://store.steampowered.com/app/21686
 
 This is an unofficial community modification, not affiliated with or endorsed by Shockfront Studios.
 
+![The AWACS scope: range rings around your aircraft, two hostile fighters as a group, an incoming missile and the track list](docs/scope.webp)
+
+*A demo flight, shown without the game's map behind it.*
+
 ## Install the mod
 
 1. Unpack BepInEx 5 (Windows x64) into the game folder.
