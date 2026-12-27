@@ -43,7 +43,9 @@ export function speaker(speak: (call: Call, signal: AbortSignal) => Promise<void
         if (!queue.some((q) => q.kind === call.kind && q.step === call.step && q.ids.join() === call.ids.join())) queue.push(call);
       }
       queue.sort((a, b) => rank(a) - rank(b));
-      if (current && queue.length && rank(queue[0]) <= PRIORITY.threat && rank(queue[0]) < rank(current.call)) {
+      // The check-in and handoff only jump the queue: nothing is cut off for them.
+      const urgent = queue.length && queue[0].step !== 'up' && queue[0].step !== 'handoff' && rank(queue[0]) <= PRIORITY.threat;
+      if (current && urgent && rank(queue[0]) < rank(current.call)) {
         // What was cut off is said afterwards; it is dropped then if no longer true.
         const cut = current.call;
         stop();

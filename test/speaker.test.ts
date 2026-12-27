@@ -25,3 +25,15 @@ test('one at a time, most urgent first; a threat cuts in', async () => {
   s.cut((c) => c.kind === 'picture');
   assert.deepEqual(log.slice(-2), ['picture', 'cut picture']);
 });
+
+test('the check-in waits its turn behind what is being said', () => {
+  const log: string[] = [];
+  const s = speaker((c, signal) => {
+    log.push(c.kind);
+    signal.addEventListener('abort', () => log.push(`cut ${c.kind}`));
+    return new Promise<void>(() => {});
+  });
+  s.add([call('tower')]);
+  s.add([{ kind: 'checkin', ids: [1], step: 'up' }]);
+  assert.deepEqual(log, ['tower']);
+});

@@ -37,8 +37,9 @@ open_scope() {
 
 # KDE only: a program may not raise itself on Wayland, the window manager has to. Done before the game's window appears.
 raise_scope() {
-  command -v qdbus6 >/dev/null || return 0
-  local script=${XDG_RUNTIME_DIR:-/tmp}/awacs-raise.js
+  # Only into the private runtime folder: what KWin runs must not be open to others.
+  command -v qdbus6 >/dev/null && [[ -n ${XDG_RUNTIME_DIR:-} ]] || return 0
+  local script=$XDG_RUNTIME_DIR/awacs-raise.js
   echo 'for (const w of workspace.windowList()) if (w.caption.startsWith("AWACS")) workspace.activeWindow = w;' > "$script"
   sleep "${AWACS_RAISE_AFTER:-3}"
   host qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript awacs-raise

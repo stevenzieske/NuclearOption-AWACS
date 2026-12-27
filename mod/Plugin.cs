@@ -212,7 +212,6 @@ public class Plugin : BaseUnityPlugin
         ["age"] = Math.Round(age, 1),
     };
 
-    /// <summary>What the calls about weapons need: your own missiles and bombs, and how far an enemy's air defence reaches.</summary>
     /// <summary>Nothing of the last mission or side carries over.</summary>
     private void Forget()
     {
@@ -281,6 +280,7 @@ public class Plugin : BaseUnityPlugin
         return bases;
     }
 
+    /// <summary>What the calls about weapons need: your own missiles and bombs, and how far an enemy's air defence reaches.</summary>
     private static void Arm(JObject entry, FactionHQ hq, uint? me, HashSet<uint> sent)
     {
         if (!UnitRegistry.TryGetUnit(new PersistentID { Id = (uint)entry["id"] }, out var unit)) return;

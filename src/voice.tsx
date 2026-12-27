@@ -119,10 +119,11 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
     trial.current!.add([call]);
   };
 
-  // Another feed, or no mission, starts the story over.
+  // Another feed, or no mission, starts the story over. What waits from before the first mission, a sunrise, stays.
+  const flying = useRef(0);
   useEffect(() => {
     memory.current = newMemory();
-    queue.current!.clear();
+    if (flying.current) queue.current!.clear();
   }, [feed, picture.mission]);
   // One controller at a time: a scope opened later takes the radio, so two pages never talk over each other.
   const page = useRef(String(Math.random()));
@@ -143,7 +144,6 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
   // Sunrise when the controller comes on station, sunset when it leaves: the voice stopped, or the mission over.
   const station = useRef(false);
   const [onStation, setOnStation] = useState(false);
-  const flying = useRef(0);
   const announce = (kind: 'sunrise' | 'sunset') => {
     station.current = kind === 'sunrise';
     setOnStation(station.current);
