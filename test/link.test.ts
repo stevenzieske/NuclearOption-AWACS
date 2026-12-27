@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseRecording, safeMap } from '../src/link.ts';
+import { connect, parseRecording, safeMap } from '../src/link.ts';
 
 test('a recording is one event a line; broken lines are skipped', () => {
   const found = parseRecording('{"at":5,"e":"state","d":null}\nnot json\n{"at":9,"e":"other","d":1}\n');
@@ -11,4 +11,39 @@ test('a map picture may not point anywhere else', () => {
   const map = { name: 'm', width: 10, height: 10, image: 'data:image/jpeg;base64,AA==' };
   assert.deepEqual(safeMap(map), map);
   assert.equal(safeMap({ ...map, image: 'https://example.com/x.png' }), null);
+});
+
+test('a connection the browser gave up on is opened again, until closed', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const opened: Source[] = [];
+  class Source {
+    static CLOSED = 2;
+    readyState = 0;
+    onopen?: () => void;
+    onerror?: () => void;
+    constructor() {
+      opened.push(this);
+    }
+    addEventListener() {}
+    close() {
+      this.readyState = Source.CLOSED;
+    }
+  }
+  t.after(() => delete (globalThis as { EventSource?: unknown }).EventSource);
+  (globalThis as { EventSource?: unknown }).EventSource = Source;
+  const close = connect('t', () => {}, () => {});
+  // Still trying by itself: leave it be.
+  opened[0].onerror!();
+  t.mock.timers.tick(5000);
+  assert.equal(opened.length, 1);
+  // Given up, as when the game was not running yet.
+  opened[0].readyState = Source.CLOSED;
+  opened[0].onerror!();
+  t.mock.timers.tick(2000);
+  assert.equal(opened.length, 2);
+  opened[1].readyState = Source.CLOSED;
+  opened[1].onerror!();
+  close();
+  t.mock.timers.tick(5000);
+  assert.equal(opened.length, 2);
 });

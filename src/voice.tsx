@@ -43,6 +43,7 @@ function speakerOf(kind: Kind, controller: string) {
 /** feed changes when the scope is cleared for another source: a recording, or live again. */
 export function Voice({ picture, feed, bullseye, hold, token }: { picture: Picture; feed: number; bullseye: Setup['bullseye']; hold: boolean; token: string }) {
   const [on, setOn] = useState(false);
+  const [wanted, setWanted] = useStored('awacs.on', false);
   const [voice, setVoice] = useStored('awacs.voice', 'mary');
   const [you, setYou] = useStored('awacs.you', 'Viper one one');
   const [us, setUs] = useStored('awacs.us', 'Magic');
@@ -135,6 +136,14 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
     if (on) void (picture.paused ? audio.current?.suspend() : audio.current?.resume());
   }, [picture.paused, on]);
 
+  // The voice was on last time: start it again, if the browser lets a page play sound without a click.
+  useEffect(() => {
+    if (!wanted || !token) return;
+    const context = (audio.current ??= new AudioContext());
+    const start = () => context.state === 'running' && setOn(true);
+    void context.resume().then(start);
+  }, [token]);
+
   const toggle = () => {
     // Browsers only allow sound after a click, so the voice starts with one.
     audio.current ??= new AudioContext();
@@ -143,6 +152,7 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
     queue.current!.clear();
     setProblem('');
     setOn(!on);
+    setWanted(!on);
   };
   // Typed fields take defaultValue: a bound value is written back on every update from the game, over what you type.
   const range = (key: keyof Levels, label: string) => (

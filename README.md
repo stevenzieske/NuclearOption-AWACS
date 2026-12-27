@@ -29,7 +29,7 @@ In Steam, under the game's **Properties**, set the launch options to:
 WINEDLLOVERRIDES="winhttp=n,b" /full/path/to/NuclearOption-AWACS/start.sh %command%
 ```
 
-`start.sh` starts the voice service, opens the scope in your browser and writes the token to `dist/token.js`, so you don't type it. Any HTML file opened from this computer could load that file, so don't share the `dist` folder. It needs a built page (`pnpm build`). The very first game start creates the token, so it takes effect from the second. The voice still needs one click on **Start voice**: browsers play no sound before that.
+`start.sh` starts the voice service, opens the scope in your browser and writes the token to `dist/token.js`, so you don't type it. Any HTML file opened from this computer could load that file, so don't share the `dist` folder. It needs a built page (`pnpm build`). The very first game start creates the token, so it takes effect from the second. The scope keeps trying until the game is there, so nothing needs reloading. Browsers play no sound before a click, so press **Start voice** once; if you allow autoplay in your browser, the voice comes on by itself when it was on last time.
 
 ## The controller's voice
 

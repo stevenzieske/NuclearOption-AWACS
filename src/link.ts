@@ -20,10 +20,22 @@ export function parseRecording(text: string): Event[] {
 
 /** Listens to the mod; `open` says whether the connection stands. Returns a function that closes it. */
 export function connect(token: string, on: (event: Event) => void, open: (up: boolean) => void): () => void {
-  const source = new EventSource(`http://127.0.0.1:${PORT}/${encodeURIComponent(token)}`);
-  for (const e of ['map', 'state'] as const)
-    source.addEventListener(e, (message) => on({ at: Date.now(), e, d: JSON.parse((message as MessageEvent<string>).data) }));
-  source.onopen = () => open(true);
-  source.onerror = () => open(false);
-  return () => source.close();
+  let source: EventSource;
+  let again: ReturnType<typeof setTimeout>;
+  const start = () => {
+    source = new EventSource(`http://127.0.0.1:${PORT}/${encodeURIComponent(token)}`);
+    for (const e of ['map', 'state'] as const)
+      source.addEventListener(e, (message) => on({ at: Date.now(), e, d: JSON.parse((message as MessageEvent<string>).data) }));
+    source.onopen = () => open(true);
+    source.onerror = () => {
+      open(false);
+      // A browser may give up for good, when the game is not running yet: the page is often there first.
+      if (source.readyState === EventSource.CLOSED) again = setTimeout(start, 2000);
+    };
+  };
+  start();
+  return () => {
+    clearTimeout(again);
+    source.close();
+  };
 }
