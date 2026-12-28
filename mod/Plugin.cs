@@ -124,6 +124,7 @@ public class Plugin : BaseUnityPlugin
         var missiles = new List<Missile>();
         float? agl = null, hdg = null;
         var gear = false;
+        var vtol = false;
         var hud = SceneSingleton<CombatHUD>.i;
         var singer = new JArray();
         var seekers = new JObject();
@@ -141,6 +142,7 @@ public class Plugin : BaseUnityPlugin
             agl = aircraft.radarAlt;
             hdg = aircraft.transform.eulerAngles.y;
             gear = aircraft.gearDeployed;
+            vtol = aircraft.GetAircraftParameters().verticalLanding;
             Listen(aircraft);
             if (!aircraft.HasEjected()) ejected = null;
             fuel = aircraft.GetFuelLevel();
@@ -205,6 +207,8 @@ public class Plugin : BaseUnityPlugin
             ["me"] = me,
             ["hdg"] = hdg == null ? (double?)null : Math.Round(hdg.Value),
             ["gear"] = gear,
+            // Lifts and lands straight up and down: the tower has other words for it.
+            ["vtol"] = vtol,
             ["bases"] = Bases(hq),
             ["home"] = home,
             ["fuel"] = fuel == null ? (double?)null : Math.Round(fuel.Value, 3),

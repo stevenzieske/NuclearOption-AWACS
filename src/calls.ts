@@ -248,6 +248,7 @@ function exchange(call: Call, picture: Picture, setup: Setup): string | null {
     }
     case 'takeoff': {
       const runway = field(picture, 'takeoff')?.runway;
+      if (picture.vtol) return mine ? `${to('Tower')} ready to lift.` : `${open} cleared for takeoff.`;
       return mine ? `${to('Tower')} ready for departure.` : `${open} ${runway ? `runway ${runway}, ` : ''}cleared for takeoff.`;
     }
     case 'handoff':
@@ -259,6 +260,12 @@ function exchange(call: Call, picture: Picture, setup: Setup): string | null {
         ? `${to(setup.us)} ${one(setup, 'rtb', 'returning to base.', 'heading home.', 'coming home.')}`
         : `${open} ${one(setup, 'rtb reply', 'copy, contact Tower.', 'roger, contact Tower.', 'nice work, contact Tower.')}`;
     case 'inbound': {
+      if (picture.vtol) {
+        if (!picture.home) return null;
+        if (!mine) return `${open} cleared to land.`;
+        const out = Math.max(1, Math.round(miles(me, picture.home)));
+        return `${to('Tower')} ${number(out)} mile${out > 1 ? 's' : ''} ${cardinal(bearing(picture.home, me))}, request landing.`;
+      }
       const home = field(picture, 'landing');
       if (!home) return null;
       if (!mine) return `${open} ${home.runway ? `runway ${home.runway}, ` : ''}cleared to land.`;
@@ -266,6 +273,7 @@ function exchange(call: Call, picture: Picture, setup: Setup): string | null {
       return `${to('Tower')} ${number(out)} mile${out > 1 ? 's' : ''} ${cardinal(bearing(home.b, me))}, gear down, full stop.`;
     }
     case 'parked':
+      if (picture.vtol) return mine ? null : `${open} ${one(setup, 'parked', 'welcome back.', 'welcome home.', `${hello}, welcome back.`)}`;
       return mine ? null : `${open} ${one(setup, 'parked', 'welcome back, taxi to parking.', 'welcome home, taxi to parking.', `${hello}, welcome back, taxi to parking.`)}`;
     case 'bingo':
     case 'winchester':
@@ -439,7 +447,9 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
       Object.assign(memory, { greeted: me.id, checked: null, tower: null, grounded: !up, gearWasUp: false });
       if (!up) {
         if (setup.checkin) say_('checkin', 'radio');
-        if (towered && field(picture, 'takeoff')) say_('tower', 'taxi'), (memory.tower = 'taxi');
+        // A vertical lifter takes off where it stands: no taxi, no line-up.
+        const first = picture.vtol ? 'takeoff' : 'taxi';
+        if (towered && field(picture, 'takeoff')) say_('tower', first), (memory.tower = first);
       }
     }
     if (!up && towered && memory.tower === 'taxi' && linedUp(picture)) say_('tower', 'takeoff'), (memory.tower = 'takeoff');
@@ -450,13 +460,18 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
       // The picture follows the check-in.
       if (setup.checkin && made('checkin')) say_('checkin', 'up'), (memory.started = false);
     }
-    // Home again: the gear comes down near a base of yours. Gear up again is a go-around.
-    if (towered && up && picture.gear && memory.tower === null && memory.gearWasUp && approaching(picture)) {
+    // Home again: the gear comes down near a base of yours. Gear up again is a go-around. A vertical lifter's gear tells
+    // nothing, so for it: back from further out, low and slow over its field. gearWasUp: it has been away.
+    const far = picture.vtol && picture.home ? miles(me, picture.home) : undefined;
+    const back = picture.vtol
+      ? far !== undefined && far <= 1 && (picture.agl ?? Infinity) <= 150 && (me.speed ?? Infinity) < 50
+      : picture.gear && approaching(picture);
+    if (towered && up && memory.tower === null && memory.gearWasUp && back) {
       if (setup.checkin) say_('checkin', 'rtb');
       say_('tower', 'inbound');
       memory.tower = 'inbound';
     }
-    if (up && picture.gear === false) (memory.gearWasUp = true), (memory.tower = null);
+    if (up && (picture.vtol ? (far ?? 0) > 2 : picture.gear === false)) (memory.gearWasUp = true), (memory.tower = null);
     if (memory.tower === 'inbound' && (picture.agl ?? Infinity) <= 3 && (me.speed ?? Infinity) < 60) say_('tower', 'parked', true), (memory.tower = 'parked');
   }
   // With the check-in on, the controller says nothing before it: only you and the tower are heard. What happens

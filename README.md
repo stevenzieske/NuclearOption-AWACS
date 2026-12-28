@@ -123,7 +123,7 @@ The scope speaks through a small service on your computer (Pocket TTS, on the CP
 |---|---|
 | Sunrise, sunset | the controller comes on; you stop the voice, close the scope or the mission ends |
 | Radio check, check-in | you spawn; you take off |
-| Tower and handoffs | taxi, takeoff and landing at your side's airbases; the landing calls only on an approach (low, near and lined up with a runway) |
+| Tower and handoffs | taxi, takeoff and landing at your side's airbases; the landing calls only on an approach (low, near and lined up with a runway). Helicopters and other vertical lifters have their own, see below |
 | Picture | after the check-in, then regularly |
 | New and pop-up group, faded | a hostile group appears or is lost |
 | Tripwire | a hostile group crosses the distance you set; off until ticked |
@@ -178,6 +178,7 @@ The game saves the binding with your other ones. If you choose **Replace** for a
 - While the game is paused the voice stops, and continues afterwards.
 - With **Bullseye** unticked it says nothing until you are spawned.
 - Lowering the gear on an approach to your base tells the tower you are coming home.
+- In a helicopter or another vertical lifter, the tower clears you to lift where you stand, without taxi or runway. Coming home, it answers when you have been more than 2 nm away and are back within 1 nm of your field, under 150 m and slower than about 100 knots.
 - A call that waited too long for its turn is left unsaid.
 - You and the tower have voices of their own.
 

@@ -218,6 +218,30 @@ test('no tower calls with them switched off, or away from a base', () => {
   assert.equal(fly([here(0, 50000)], tower).flat().filter((c) => /Tower/.test(c!)).length, 0);
 });
 
+// A pad 1000 m north of where the helicopter starts; no runway.
+const pad = { bases: [{ x: 0, z: 1000, runways: [] }], home: { x: 0, z: 1000 }, vtol: true };
+
+test('a helicopter is cleared to lift where it stands, without taxi or runway', () => {
+  const calls = fly([here(0, 900, pad), here(10, 900, pad), here(40, 900, { ...pad, agl: 100 }, 100)], tower);
+  assert.deepEqual(calls[0], ['Magic, Viper one one, radio check.', 'Viper one one, Magic, loud and clear.', 'Tower, Viper one one, ready to lift.', 'Viper one one, Tower, cleared for takeoff.']);
+  assert.deepEqual(calls[1], []);
+  assert.deepEqual(calls[2]!.slice(0, 2), ['Viper one one, Tower, airborne, contact Magic.', 'Contact Magic, Viper one one.']);
+});
+
+test('a helicopter coming back low and slow is cleared to land, once, whatever its gear does', () => {
+  const up = (time: number, z: number, agl: number) => here(time, z, { ...pad, agl }, agl);
+  // Over the pad, away, back fast over it (a fly-by), away again, then slow, and down. Pairs, so it has a speed.
+  const calls = fly([up(0, 1000, 100), up(100, 6000, 100), up(200, 1400, 100), up(202, 1000, 100), up(300, 6000, 100), up(400, 1400, 100), up(402, 1380, 100), up(600, 1000, 1), up(602, 1000, 1)], tower);
+  assert.deepEqual(calls.slice(1, 6).flat().filter((c) => /Tower/.test(c!)), []);
+  assert.deepEqual(calls.slice(6).flat(), [
+    'Magic, Viper one one, returning to base.',
+    'Viper one one, Magic, copy, contact Tower.',
+    'Tower, Viper one one, one mile north, request landing.',
+    'Viper one one, Tower, cleared to land.',
+    'Viper one one, Tower, welcome back.',
+  ]);
+});
+
 const air = (time: number, rest: Partial<Snapshot> = {}) => snap(time, [], { agl: 500, ...rest });
 
 test('bingo and winchester once each, with the way home', () => {
