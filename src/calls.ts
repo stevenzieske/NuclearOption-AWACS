@@ -4,7 +4,9 @@ import { aspect, bearing, braa, groups, isAir, type Picture, type Point, type Tr
 
 export type Kind = 'missile' | 'threat' | 'merged' | 'tripwire' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'weapon' | 'splash' | 'sam' | 'ground' | 'checkin' | 'tower' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer' | 'mine' | 'sunrise' | 'sunset' | 'test';
 /** step: which line of an exchange; ids then hold your aircraft. */
-export type Step = 'radio' | 'up' | 'taxi' | 'takeoff' | 'handoff' | 'rtb' | 'inbound' | 'parked' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer';
+export type Step = 'radio' | 'up' | 'taxi' | 'takeoff' | 'handoff' | 'rtb' | 'inbound' | 'parked' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer' | Ask | 'asked';
+/** What you can ask the controller for. */
+export type Ask = 'bogey' | 'declare' | 'picture';
 export type Call = { kind: Kind; ids: number[]; step?: Step };
 /** bullseye null: every position is bra from you. off: calls not to make. every: the picture again after minutes ± spread.
  * checkin: a radio check when you spawn and the check-in once airborne, before any picture; 'mine' is your side of it.
@@ -32,7 +34,7 @@ export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2
 
 /** Where a call stands in the queue: your own mayday goes with the answer to it, ahead of the rest. The handoff and
  * check-in come before anything the controller tells, save a missile. */
-export const rank = (call: Call) => (call.step === 'mayday' ? PRIORITY.mayday : call.step === 'up' || call.step === 'handoff' ? 0.5 : PRIORITY[call.kind]);
+export const rank = (call: Call) => (call.step === 'mayday' ? PRIORITY.mayday : call.step === 'up' || call.step === 'handoff' ? 0.5 : call.step === 'asked' ? PRIORITY.mine : PRIORITY[call.kind]);
 
 /** Miles, unless the setup says otherwise. */
 export const THREAT = 15;
@@ -163,6 +165,12 @@ function exchange(call: Call, picture: Picture, setup: Setup): string | null {
   const to = (whom: string) => `${whom}, ${setup.you},`;
   const hello = greeting(setup);
   switch (call.step) {
+    case 'bogey':
+      return `${to(setup.us)} bogey dope.`;
+    case 'declare':
+      return `${to(setup.us)} declare.`;
+    case 'picture':
+      return `${to(setup.us)} request picture.`;
     case 'radio':
       return mine
         ? `${to(setup.us)} ${one(setup, 'radio', 'radio check.', 'how do you read?', `${hello}, radio check.`)}`
@@ -242,13 +250,19 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
   if (call.kind === 'test') return `${open} radio check, how do you read?`;
   // On and off station: the controller says so whatever else holds or jams it.
   if (call.kind === 'sunrise' || call.kind === 'sunset') return `All players, ${setup.us}, ${call.kind}.`;
-  if (call.step) return exchange(call, picture, setup);
+  const asked = call.step === 'asked';
+  if (call.step && !asked) return exchange(call, picture, setup);
   if (setup.hold) return null;
   if (call.kind === 'missile') {
     const t = picture.tracks.get(call.ids[0]);
     if (!me || !picture.incoming.includes(call.ids[0])) return null;
     const how = GUIDANCE[picture.seekers?.[call.ids[0]] ?? ''];
     return `${setup.you}! Missile!${how ? ` ${how}!` : ''}${t && !picture.jam ? ` ${capital(cardinal(bearing(me, t)))}!` : ''}`;
+  }
+  if (asked && call.kind === 'declare') {
+    const sides = new Set(call.ids.flatMap((id) => picture.tracks.get(id)?.side ?? []));
+    const [side] = sides;
+    return `${open} ${!sides.size ? 'unable, no target' : sides.size > 1 ? 'mixed' : side === 'own' ? 'friendly' : side}.`;
   }
   if (call.kind === 'declare') {
     const t = picture.tracks.get(call.ids[0]);
@@ -263,7 +277,7 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
     return `${open} ${one(setup, 'splash', `${splash}.`, `${splash}, nice work.`, `${splash}, good kill.`)}`;
   }
   // Everything below tells positions, which a jammed scope does not have.
-  if (picture.jam > 0) return null;
+  if (picture.jam > 0) return asked ? `${open} unable, we are being jammed.` : null;
   if (call.kind === 'faded') {
     const t = picture.tracks.get(call.ids[0]);
     const from = setup.bullseye ?? me;
@@ -297,6 +311,21 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
   if (call.kind === 'threat') return me && range <= threat + 5 ? `${setup.you}! ${setup.us}! Threat! Group ${where(picture, setup, group[0], true)}!` : null;
   if (call.kind === 'tripwire') return setup.tripwire && me && range <= setup.tripwire + 5 ? `${open} tripwire. Group ${where(picture, setup, group[0], true)}.` : null;
   return `${open} ${range <= POPUP ? 'pop up group' : 'new group'}, ${where(picture, setup, group[0])}.`;
+}
+
+/** With the check-in on, the controller tells you nothing before it. */
+const waiting = (memory: Memory, setup: Setup, me: Track | undefined) => !!setup.checkin && !setup.off?.includes('checkin') && memory.checked !== me?.id;
+
+/** Your request and the answer to come, or nothing while the controller does not talk to you yet. */
+export function ask(memory: Memory, picture: Picture, setup: Setup, what: Ask): Call[] {
+  const me = meOf(picture);
+  if (!picture.mission || !me || waiting(memory, setup, me)) return [];
+  // A picture you asked for counts as the regular one.
+  if (what === 'picture') (memory.started = true), (memory.pictured = picture.time);
+  return [
+    { kind: 'mine', ids: [me.id], step: what },
+    { kind: what, ids: what === 'declare' ? picture.targets : [], step: 'asked' },
+  ];
 }
 
 /** The calls the latest picture gives reason for. Each reason is reported once. */
@@ -363,8 +392,7 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
   }
   // With the check-in on, the controller says nothing before it: only you and the tower are heard. What happens
   // meanwhile is not marked as told, so it is called afterwards.
-  const waiting = setup.checkin && made('checkin') && memory.checked !== me?.id;
-  if (waiting) return calls.filter((call) => made(call.kind)).sort((a, b) => rank(a) - rank(b));
+  if (waiting(memory, setup, me)) return calls.filter((call) => made(call.kind)).sort((a, b) => rank(a) - rank(b));
   for (const id of picture.incoming) {
     if (!memory.missiles.has(id)) calls.push({ kind: 'missile', ids: [id] });
     memory.missiles.add(id);

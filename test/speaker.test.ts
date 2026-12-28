@@ -37,3 +37,24 @@ test('the check-in waits its turn behind what is being said', () => {
   s.add([{ kind: 'checkin', ids: [1], step: 'up' }]);
   assert.deepEqual(log, ['tower']);
 });
+
+test('an asked picture replaces a waiting one, and an answer cut by jamming is said again', () => {
+  const log: string[] = [];
+  let done = () => {};
+  const s = speaker((c) => {
+    log.push(`${c.kind} ${c.step ?? ''}`.trim());
+    return new Promise<void>((resolve) => (done = resolve));
+  });
+  s.add([call('new')]);
+  s.add([call('picture', 9)]);
+  s.add([{ kind: 'picture', ids: [], step: 'asked' }]);
+  s.cut(() => false);
+  done();
+  return tick().then(async () => {
+    assert.deepEqual(log, ['new', 'picture asked']);
+    s.cut((c) => c.step === 'asked');
+    assert.deepEqual(log, ['new', 'picture asked', 'picture asked']);
+    done(), await tick();
+    assert.equal(log.length, 3);
+  });
+});

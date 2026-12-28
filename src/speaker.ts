@@ -40,6 +40,8 @@ export function speaker(speak: (call: Call, signal: AbortSignal) => Promise<void
   return {
     add(calls: Call[]) {
       for (const call of calls) {
+        // What you asked for stands for the same thing still waiting.
+        if (call.step === 'asked') queue = queue.filter((q) => q.kind !== call.kind || q.step === 'asked');
         if (!queue.some((q) => q.kind === call.kind && q.step === call.step && q.ids.join() === call.ids.join())) queue.push(call);
       }
       queue.sort((a, b) => rank(a) - rank(b));
@@ -55,9 +57,10 @@ export function speaker(speak: (call: Call, signal: AbortSignal) => Promise<void
       }
       next();
     },
-    /** Cuts off the call being spoken if it matches, without saying it again. */
+    /** Cuts off the call being spoken if it matches. Only an answer you asked for is said again. */
     cut(which: (call: Call) => boolean) {
       if (!current || !which(current.call)) return;
+      if (current.call.step === 'asked') queue.unshift(current.call);
       stop();
       next();
     },

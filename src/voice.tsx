@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { MERGE, newMemory, picker, say, THREAT, watch, type Call, type Kind, type Setup } from './calls.ts';
+import { ask, MERGE, newMemory, picker, say, THREAT, watch, type Ask, type Call, type Kind, type Setup } from './calls.ts';
 import { LEVELS, record, SOUNDS, transmit, type Levels } from './radio.ts';
 import type { Picture } from './scope.ts';
 import { speaker, retry } from './speaker.ts';
@@ -43,6 +43,13 @@ const SOUND_HELP: Record<string, string> = {
   click: 'The click as the transmit key is pressed and released.',
 };
 
+// The same three as the keys in the game.
+const ASKS: [Ask, string, string][] = [
+  ['bogey', 'Bogey dope', 'Ask where the nearest hostile group is. F6 in the game.'],
+  ['declare', 'Declare', 'Ask what your selected target is. F7 in the game.'],
+  ['picture', 'Picture', 'Ask for the overview of the hostile groups. F8 in the game.'],
+];
+
 /** You and the tower get voices that are clearly not the controller's, or each other's. */
 function speakerOf(kind: Kind, controller: string) {
   const female = controller === 'mary' || controller === 'eve';
@@ -52,7 +59,7 @@ function speakerOf(kind: Kind, controller: string) {
 
 /** The controller: its settings menu and the calls it makes. */
 /** feed changes when the scope is cleared for another source: a recording, or live again. */
-export function Voice({ picture, feed, bullseye, hold, token }: { picture: Picture; feed: number; bullseye: Setup['bullseye']; hold: boolean; token: string }) {
+export function Voice({ picture, request, feed, bullseye, hold, token }: { picture: Picture; request?: { what: Ask }; feed: number; bullseye: Setup['bullseye']; hold: boolean; token: string }) {
   const [on, setOn] = useState(false);
   const [wanted, setWanted] = useStored('awacs.on', false);
   const [voice, setVoice] = useStored('awacs.voice', 'mary');
@@ -88,7 +95,8 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
       for (;;) {
         const { picture, setup, voice, token, urgency } = now.current;
         // Switched off while it waited its turn.
-        if (setup.off?.includes(call.kind)) return;
+        // Not so what you asked for: a picture switched off is still one you can ask for.
+        if (call.step !== 'asked' && setup.off?.includes(call.kind)) return;
         const made = say(call, picture, setup);
         if (!made) return;
         // Without urgency every call is read like routine: no exclamations, the calm delivery.
@@ -199,6 +207,16 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
   useEffect(() => {
     if (on && picture.mission) queue.current!.add(watch(memory.current, picture, setup));
   }, [picture, on]);
+  const request_ = (what: Ask) => {
+    if (!on) return;
+    const calls = ask(memory.current, now.current.picture, now.current.setup, what);
+    setProblem(calls.length ? '' : 'No answer before you are spawned and checked in.');
+    queue.current!.add(calls);
+  };
+  // A key in the game.
+  useEffect(() => {
+    if (request) request_(request.what);
+  }, [request]);
   // Positions stop being told the moment the jamming starts.
   const jammed = picture.jam > 0;
   useEffect(() => {
@@ -300,6 +318,13 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
       <button class="btn btn-sm btn-outline btn-block" popovertarget="voice-settings">
         Settings
       </button>
+      <div class="asks" role="group" aria-label="Ask the controller">
+        {ASKS.map(([what, label, help]) => (
+          <button class="btn btn-sm btn-outline" title={help} disabled={!on} onClick={() => request_(what)}>
+            {label}
+          </button>
+        ))}
+      </div>
       <p class="field-hint said" aria-live="polite">
         {problem || said || 'Nothing said yet.'}
       </p>

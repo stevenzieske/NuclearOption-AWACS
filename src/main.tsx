@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import './ds/tokens.css';
 import './ds/bundle.css';
 import './app.css';
+import type { Ask } from './calls.ts';
 import { connect, parseRecording, safeMap, type Event } from './link.ts';
 import { altitude, aspect, braa, degrees, distance, newPicture, speed, step, type MapPicture, type Picture, type Point, type Track } from './scope.ts';
 import { Scope, shows, type Show, type View } from './Scope.tsx';
@@ -56,6 +57,7 @@ function App() {
   const record = useRef<Event[] | null>(null);
   const latest = useRef<{ map?: Event; state?: Event }>({});
   const replaying = useRef(false);
+  const [request, setRequest] = useState<{ what: Ask }>();
   const shownMission = useRef(0);
 
   // Written by start.sh next to the page, so the token need not be typed. Without it, the field does the job.
@@ -116,6 +118,8 @@ function App() {
       setUp,
       SHARED ? '/events/' : undefined,
       SHARED ? setTold : undefined,
+      // A new object each time, so the same key twice counts twice.
+      (what) => !replaying.current && setRequest({ what }),
     );
   }, [token, attempt]);
 
@@ -309,7 +313,7 @@ function App() {
               <button class="btn btn-sm btn-primary">Connect</button>
             </form>
           )}
-          {!SHARED && <Voice picture={picture} feed={feed} bullseye={eye} hold={!bulls && !me} token={token} />}
+          {!SHARED && <Voice picture={picture} request={request} feed={feed} bullseye={eye} hold={!bulls && !me} token={token} />}
           <section class="card">
             <h2 class="panel-title">Display</h2>
             <div class="checks">

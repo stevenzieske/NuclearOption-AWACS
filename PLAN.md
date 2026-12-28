@@ -65,7 +65,7 @@ Brevity after the public multi-service brevity codes (ATP 1-02.1). Check wording
 |---|---|
 | `PICTURE` | at mission start and again every N minutes ± M, drawn at random (default 5 ± 1): groups from bullseye, or BRAA from you with the bullseye off |
 | `BOGEY DOPE` | on request: BRAA of the nearest group from you |
-| `DECLARE` | on request for the hooked track: hostile, friendly, neutral |
+| `DECLARE` | on request for your selected target in game: hostile, friendly, neutral or mixed |
 | `THREAT` | a hostile group comes inside the threat distance (15 nm, set from 2 to 200) and you are not yet engaging it |
 | `NEW GROUP` / `POP-UP` | new track; pop-up when it appears close |
 | `TRIPWIRE` | a hostile group crosses your own line, 2 to 200 nm from you, off by default; once per group (wording not checked against the manual) |
@@ -83,7 +83,7 @@ Rules:
 - Numbers are written out the radio way before synthesis ("zero niner zero").
 - A settings menu: voice, volume, background sounds, callsigns, urgent delivery on or off, each type of call on or off, the picture interval.
 
-To do later: **player requests.** The player asks for a call (`BOGEY DOPE`, `DECLARE`, `PICTURE`) and the controller answers. The wording for bogey dope and declare exists and is tested in `src/calls.ts`; there is no way to ask yet.
+**Player requests** (built 2026-12-28, not yet tried in flight): `BOGEY DOPE`, `DECLARE` (your selected target in game) and `PICTURE`, by keys in the game (F6 to F8, set in the mod's config) or buttons on the scope. The mod sends an `ask` event on the stream; the scope speaks your line, then the answer. No answer before the check-in.
 
 ## Ground attack and weapon calls
 

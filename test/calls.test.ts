@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { newMemory, picker, say, watch, type Call, type Setup } from '../src/calls.ts';
+import { ask, newMemory, picker, say, watch, type Call, type Setup } from '../src/calls.ts';
 import { retry } from '../src/speaker.ts';
 import { newPicture, step, type Picture, type Snapshot, type Unit } from '../src/scope.ts';
 
@@ -393,4 +393,31 @@ test('the tactical calls keep their wording however the small talk varies', () =
   const varied = { ...setup, hour: 8, vary: (_: string, count: number) => count - 1 };
   const snaps = [snap(0, []), snap(1, [foe()]), snap(2, [foe({ z: 10 * NM })])];
   assert.deepEqual(fly(snaps, varied), fly(snaps, setup));
+});
+
+test('you ask for bogey dope, picture or declare: your line, then the answer', () => {
+  const s = snap(0, [foe()], { targets: [2] });
+  const heard = (what: Parameters<typeof ask>[3], picture = s, with_: Setup = setup) =>
+    ask(newMemory(1), step(newPicture(), picture), with_, what).map((call) => at(picture, call, with_));
+  assert.deepEqual(heard('bogey'), ['Magic, Viper one one, bogey dope.', 'Viper one one, Magic, group bra three six zero, forty, eight thousand, hostile.']);
+  assert.deepEqual(heard('declare'), ['Magic, Viper one one, declare.', 'Viper one one, Magic, hostile.']);
+  assert.equal(heard('picture')[0], 'Magic, Viper one one, request picture.');
+  assert.match(heard('picture')[1]!, /picture, one group/);
+  // No target, or a mix of sides.
+  assert.equal(heard('declare', snap(0, [foe()]))[1], 'Viper one one, Magic, unable, no target.');
+  const mixed = snap(0, [foe(), { ...foe(), id: 3, side: 'neutral' }], { targets: [2, 3] });
+  assert.equal(heard('declare', mixed)[1], 'Viper one one, Magic, mixed.');
+  // Jammed: a side is no position, the rest is.
+  const jam = snap(0, [foe()], { targets: [2], jam: 1 });
+  assert.equal(heard('declare', jam)[1], 'Viper one one, Magic, hostile.');
+  assert.equal(heard('bogey', jam)[1], 'Viper one one, Magic, unable, we are being jammed.');
+  assert.equal(heard('picture', jam)[1], 'Viper one one, Magic, unable, we are being jammed.');
+});
+
+test('a request gets no answer before the check-in or without an aircraft, and a picture asked for counts as the regular one', () => {
+  assert.deepEqual(ask(newMemory(1), step(newPicture(), snap(0, [foe()])), { ...setup, checkin: true }, 'bogey'), []);
+  assert.deepEqual(ask(newMemory(1), step(newPicture(), snap(0, [foe()], { me: null })), setup, 'bogey'), []);
+  const memory = newMemory(1);
+  ask(memory, step(newPicture(), snap(500, [foe()])), setup, 'picture');
+  assert.deepEqual([memory.started, memory.pictured], [true, 500]);
 });

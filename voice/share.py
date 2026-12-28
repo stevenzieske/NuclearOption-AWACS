@@ -71,6 +71,9 @@ class Relay:
 
     def publish(self, frame):
         name = frame.split(b"\n", 1)[0] if frame.startswith(b"event: ") else b""
+        # A key pressed on the computer: nothing for a phone, least of all one that joins later.
+        if name == b"event: ask":
+            return
         with self.lock:
             self.kept[name] = frame
             self.send(frame)
@@ -296,6 +299,7 @@ def switch(on, token, eyes=None, home=None, port=PORT, mod_port=MOD_PORT, page=P
 
 def check():
     frames = b'event: map\ndata: "m"\n\nevent: state\ndata: 1\n\n'
+    pressed = b'event: ask\ndata: "bogey"\n\n'  # a key on the computer: no phone gets it
     send = queue.Queue()
 
     # The mod's side of it, as Server.cs answers.
@@ -305,7 +309,7 @@ def check():
         line, _ = mod.accept()
         request = line.recv(1000)
         assert request.startswith(b"GET /modtoken ") and b"Origin: null" in request
-        line.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n" + frames)
+        line.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n" + pressed + frames)
         while frame := send.get():
             line.sendall(frame)
         line.close()

@@ -132,6 +132,16 @@ You report these yourself, and the controller answers:
 | Singer | a radar-guided missile is launched at you from the surface |
 | Mayday | you eject in the air (ejecting once landed ends the sortie quietly) |
 
+### Asking the controller
+
+| Key in the game | Button under Controller | Answer |
+|---|---|---|
+| F6 | Bogey dope | the nearest hostile group from you |
+| F7 | Declare | whether your selected target is hostile, friendly or neutral |
+| F8 | Picture | the overview of the hostile groups |
+
+Start the voice first. There is no answer before your check-in. Change the keys in `<game>/BepInEx/config/de.stevenzieske.nuclearoption.awacs.cfg`; for a gamepad, map a button to the key in Steam Input.
+
 ### How it behaves
 
 - It says only what the scope shows.

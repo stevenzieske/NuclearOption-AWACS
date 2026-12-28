@@ -48,8 +48,10 @@ aside form .input { flex: 1; }
   .topbar { flex-wrap: wrap; height: auto; padding-block: var(--space-2); }
   .spacer { display: none; }
 }
-/* Room for the longest call, so what is below never moves when one is said. */
-.voice .said { height: 7.5em; overflow-y: auto; }
+/* A set height, as much as the window leaves, so what is below never moves when a call is said. */
+.voice .said { height: clamp(5em, 100vh - 780px, 14em); overflow-y: auto; }
+.asks { display: flex; gap: 4px; }
+.asks .btn { flex: 1 1 auto; padding-inline: 4px; white-space: nowrap; }
 #voice-settings { margin: auto; }
 #voice-settings .modal-body { display: flex; flex-direction: column; gap: var(--space-3); }
 #voice-settings .panel-title { margin: 0; }

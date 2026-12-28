@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using BepInEx;
+using BepInEx.Configuration;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using Image = UnityEngine.UI.Image;
@@ -27,10 +28,18 @@ public class Plugin : BaseUnityPlugin
     private uint? ejected;
     // Surface radars that have you: unit id to the time of the last ping.
     private readonly Dictionary<Unit, float> pings = new Dictionary<Unit, float>();
-    private string lastError;
+    private string lastError, keyError;
+    // What you can ask the controller for, each with its key.
+    private (ConfigEntry<KeyCode> key, string what)[] asks;
 
     private void Awake()
     {
+        asks = new[]
+        {
+            (Config.Bind("Requests", "BogeyDope", KeyCode.F6, "Ask the controller for bogey dope. None switches the key off."), "bogey"),
+            (Config.Bind("Requests", "Declare", KeyCode.F7, "Ask the controller to declare your selected target."), "declare"),
+            (Config.Bind("Requests", "Picture", KeyCode.F8, "Ask the controller for the picture."), "picture"),
+        };
         try
         {
             server = new Server(Token());
@@ -61,7 +70,15 @@ public class Plugin : BaseUnityPlugin
 
     private void Update()
     {
-        if (server == null || Time.unscaledTime < next) return;
+        if (server == null) return;
+        // Every frame, or a press between two snapshots is missed.
+        try { Requests(); }
+        catch (Exception e)
+        {
+            // Never at the cost of the picture.
+            if (e.ToString() != keyError) Logger.LogError(keyError = e.ToString());
+        }
+        if (Time.unscaledTime < next) return;
         next = Time.unscaledTime + 0.5f;
         try
         {
@@ -91,6 +108,14 @@ public class Plugin : BaseUnityPlugin
             // A game update can break a read; say it once instead of twice a second.
             if (e.ToString() != lastError) Logger.LogError(lastError = e.ToString());
         }
+    }
+
+    /// <summary>The keys that ask the controller for something.</summary>
+    private void Requests()
+    {
+        if (ReferenceEquals(side, null) || NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField) return;
+        foreach (var (key, what) in asks)
+            if (key.Value != KeyCode.None && Input.GetKeyDown(key.Value)) server.Publish("ask", "\"" + what + "\"");
     }
 
     private void SendState(FactionHQ hq)

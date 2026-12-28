@@ -29,6 +29,7 @@ Nothing has been released yet; this is what the first version holds.
 - Calls about the air picture: picture (repeated at a random interval you set), new and pop-up group, faded, threat, merged and tripwire (off by default).
 - Warnings and weapons: incoming missile with how it guides, weapon release, splash, air defences in reach, and ground groups (off by default).
 - Your own radio traffic: radio check, check-in, tower calls with handoffs, and bingo, winchester, mayday, mud and singer reports, with the controller's answers.
+- You can ask for bogey dope, declare and picture, with a key in the game (F6 to F8) or a button on the scope.
 - Sunrise when the controller comes on station and sunset when it leaves.
 - Until you check in, the controller says nothing but sunrise and sunset.
 - Calls are queued and never talk over each other; urgent ones cut off lesser ones and sound more urgent.
