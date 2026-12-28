@@ -8,13 +8,44 @@ Nothing has been released yet; this is what the first version holds.
 
 ### Added
 
-- A BepInEx mod that streams what your in-game map shows to the scope, on your computer only, behind a token.
-- A radar scope with NATO symbology over the game's map: your aircraft, contacts, groups, velocity leaders, range rings and a bullseye, with a hooked-track readout, a track list, light and dark theme, and recording and replay.
-- A controller that speaks with a local model (Pocket TTS) in a male or female voice: pictures, group, threat, merged, missile, weapon, SAM and ground calls, check-in, tower calls, and the answers to your bingo, winchester, mayday, mud and singer reports.
-- Controller settings: voice, volume, background sounds, callsigns, urgent delivery, picture interval, bingo fuel and a switch for every type of call.
-- A start script for Linux that runs the voice service with the game and opens the scope, and one for Windows (not tested).
-- A tripwire call, off by default: a warning when a hostile group crosses a distance you set.
-- Settings for the threat and merged distances (15 and 3 nm unless changed).
+#### Mod and connection
+
+- A BepInEx mod that streams what your in-game map shows, map picture included, to the scope. It only reads from the game.
+- Both the mod and the voice service serve your computer only; reading the game's data needs a token.
+
+#### Radar scope
+
+- NATO symbology over the game's map: your aircraft, contacts, groups, velocity leaders, range rings, a bullseye and jamming.
+- A track list, and a readout of the track you click. Drag to pan, scroll to zoom, ranges from 5 to 80 nm, centre on your aircraft.
+- Display settings: data blocks, groups, range rings, neutrals, ground units, buildings, metric units, map brightness and the length of the velocity leaders.
+- The bullseye can be moved and is kept per map. Switched off, positions are given from your own aircraft, with the bullseye as fallback while you are not spawned.
+- Panels on both sides of the map that need no scrolling, a light and a dark theme, and a note while the game is paused.
+- Record a flight and play it back without the game.
+- The scope waits for the game and connects by itself, and asks before you close it while the game runs.
+
+#### Controller voice
+
+- A local model (Pocket TTS) speaks in a male or female voice through a radio effect, with adjustable static, cabin noise, crew chatter and squelch clicks. You and the tower have voices of their own.
+- Calls about the air picture: picture (repeated at a random interval you set), new and pop-up group, faded, threat, merged and tripwire (off by default).
+- Warnings and weapons: incoming missile with how it guides, weapon release, splash, air defences in reach, and ground groups (off by default).
+- Your own radio traffic: radio check, check-in, tower calls with handoffs, and bingo, winchester, mayday, mud and singer reports, with the controller's answers.
+- Sunrise when the controller comes on station and sunset when it leaves.
+- Until you check in, the controller says nothing but sunrise and sunset.
+- Calls are queued and never talk over each other; urgent ones cut off lesser ones and sound more urgent.
+- The voice says only what the scope shows, pauses with the game, and stays silent while the bullseye is off and you are not spawned.
+- Check-in, tower and reply lines are worded differently from call to call, with greetings by your clock.
+
+#### Controller settings
+
+- Voice with a button to try it, volume, background sounds, callsigns, urgent delivery, varied small talk, picture interval, bingo fuel, and a switch for every type of call.
+- Threat, merged and tripwire distances (15, 3 and 40 nm unless changed).
 - A short explanation of each setting when the mouse rests on it.
-- Check-in, tower and reply lines are worded differently from call to call, with greetings by your clock; a setting turns that off.
-- The scope on a phone or tablet in your home network: switched on from the scope, opened by QR code, view only, with your bullseye, a phone layout and pinch zoom.
+
+#### Phone and tablet
+
+- A view-only scope in your home network, switched on from the scope and opened by QR code, with your bullseye, a phone layout and pinch zoom.
+
+#### Setup and tools
+
+- A start script for Linux that runs the voice service with the game and opens the scope, and one for Windows (not tested).
+- A voice test page to compare voices and models by ear.
