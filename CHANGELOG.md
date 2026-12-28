@@ -8,6 +8,7 @@ Nothing has been released yet; this is what the first version holds.
 
 ### Added
 
+- A release zip with the mod and the scope already built, made by `scripts/package.py`.
 #### Mod and connection
 
 - A BepInEx mod that streams what your in-game map shows, map picture included, to the scope. It only reads from the game.

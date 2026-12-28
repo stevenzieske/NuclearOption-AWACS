@@ -38,8 +38,8 @@ Linux is where this is built and flown (CachyOS with KDE Plasma and Firefox, the
 | Tool | For |
 |---|---|
 | [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) (the Windows x64 build, on Linux too) | loading the mod |
-| [.NET SDK](https://dotnet.microsoft.com/download) | building the mod |
-| [Node.js](https://nodejs.org) 26 or newer and [pnpm](https://pnpm.io/installation) | building the scope; on Windows also the start script |
+| [.NET SDK](https://dotnet.microsoft.com/download) | building the mod; not needed with the download |
+| [Node.js](https://nodejs.org) 26 or newer and [pnpm](https://pnpm.io/installation) | building the scope, not needed with the download; on Windows also the start script (Node only) |
 | [uv](https://docs.astral.sh/uv/) | the voice service |
 | [ffmpeg](https://ffmpeg.org/download.html), with `ffplay` | the controller's voice |
 | Firefox | the scope; other browsers are not tested |
@@ -54,7 +54,13 @@ On Windows, `uv`, `node`, `ffmpeg` and `ffplay` must be on the `PATH`.
 
 Unpack BepInEx 5 into `<game>`, so that `winhttp.dll` lies next to `NuclearOption.exe`. The mod is built against it, so this comes first.
 
-### 2. Get the code, build and copy the mod
+### 2. Get the mod and the scope
+
+Take the download or build from source.
+
+**Download:** each [release](https://github.com/stevenzieske/NuclearOption-AWACS/releases) has a `NuclearOption-AWACS-<version>.zip` with the mod and the scope already built. Unpack it where it may stay, and copy `NuclearOptionAwacs.dll` from it into `<game>/BepInEx/plugins/`. Create the folder if it is missing. Then go on with step 3. If there is no release yet, build from source.
+
+**Source:**
 
 ```bash
 git clone https://github.com/stevenzieske/NuclearOption-AWACS.git
@@ -72,7 +78,7 @@ Then copy `mod/bin/Release/netstandard2.1/NuclearOptionAwacs.dll` into `<game>/B
 
 ### 3. Set the Steam launch option
 
-In Steam, right-click the game, then **Properties → General → Launch options**, and enter the line for your system, with the folder you cloned into.
+In Steam, right-click the game, then **Properties → General → Launch options**, and enter the line for your system, with the folder you unpacked or cloned.
 
 Linux:
 
@@ -227,6 +233,10 @@ Then open `voice/out/listen.html`. Threat and missile calls are delivered urgent
 ## Uninstall
 
 Delete `<game>/BepInEx/plugins/NuclearOptionAwacs.dll` and remove the launch option. To remove BepInEx too, if no other mod uses it, delete `BepInEx/`, `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version` and `changelog.txt` from the game folder.
+
+## Making the download
+
+`python3 scripts/package.py` builds the mod and the scope and writes `release/NuclearOption-AWACS-<version>.zip`, with the version from `package.json`. It runs on a computer with the game installed, because the mod is built against it. Attach the zip to the GitHub release.
 
 ## License
 
