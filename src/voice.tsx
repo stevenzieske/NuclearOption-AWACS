@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ask, MERGE, newMemory, picker, say, THREAT, watch, type Ask, type Call, type Kind, type Setup } from './calls.ts';
+import { ask, MERGE, newMemory, picker, say, THREAT, watch, written, type Ask, type Call, type Kind, type Setup } from './calls.ts';
 import { LEVELS, record, SOUNDS, transmit, type Levels } from './radio.ts';
 import { report, type Command } from './remote.ts';
 import type { Picture } from './scope.ts';
@@ -125,11 +125,11 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
         }
       }
       setProblem('');
-      setSaid(text);
+      setSaid(written(text));
       const shown = call.kind === 'picture';
       if (shown) {
         clearTimeout(expiry.current);
-        setTold(text);
+        setTold(written(text));
       }
       const other = last.current;
       last.current = buffer;

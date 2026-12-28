@@ -30,7 +30,7 @@ Nothing has been released yet; this is what the first version holds.
 - Warnings and weapons: incoming missile with how it guides, weapon release, splash, air defences in reach, and ground groups (off by default).
 - Your own radio traffic: radio check, check-in, tower calls with handoffs, and bingo, winchester, mayday, mud and singer reports, with the controller's answers.
 - You can ask for bogey dope, declare (type, position, heading and speed of your selected target, and how far to stay from its air defences) and picture, with a key in the game (F6 to F8) or a button on the scope.
-- A wheel in the game, on a button you set there, to ask for calls and change the voice, calls and scope; and the last picture call as text under the HUD's weapon boxes.
+- A wheel in the game, on a button you set there, to ask for calls and change the voice, calls and scope; and the last picture call as text under the HUD's weapon boxes. Bearings are shown as figures.
 - Sunrise when the controller comes on station and sunset when it leaves.
 - Until you check in, the controller says nothing but sunrise and sunset.
 - Calls are queued and never talk over each other; urgent ones cut off lesser ones and sound more urgent. One that waited too long is left unsaid.

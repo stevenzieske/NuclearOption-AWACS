@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ask, newMemory, picker, say, watch, type Call, type Setup } from '../src/calls.ts';
+import { ask, newMemory, picker, say, watch, type Call, type Setup, written } from '../src/calls.ts';
 import { retry } from '../src/speaker.ts';
 import { newPicture, step, type Picture, type Snapshot, type Unit } from '../src/scope.ts';
 
@@ -476,4 +476,9 @@ test('declare on a ground target tells how far to stay from the air defence it b
   assert.doesNotMatch(declare([unit(2, 40), launcher(39.5)], { jam: 1 })!, /stay outside/);
   const gone_ = step(step(newPicture(), snap(0, [unit(2, 40), launcher(39.5)])), snap(1, [unit(2, 40)]));
   assert.doesNotMatch(say({ kind: 'declare', ids: [2], step: 'asked' }, gone_, setup)!, /stay outside/);
+});
+
+test('on screen a bearing is three figures; the voice keeps the words', () => {
+  assert.equal(written('Viper one one, Magic, bra zero three zero, five, two thousand, hot.'), 'Viper one one, Magic, bra 030, five, two thousand, hot.');
+  assert.equal(written('Viper one one, mud, zero four five. Group, bra niner zero niner, heading three six zero.'), 'Viper one one, mud, 045. Group, bra 909, heading 360.');
 });

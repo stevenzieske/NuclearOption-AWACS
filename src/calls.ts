@@ -61,6 +61,9 @@ const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 
 const digits = (n: number, width = 1) => [...String(n).padStart(width, '0')].map((d) => DIGITS[Number(d)]).join(' ');
 const number = (n: number) => (n < 20 ? SMALL[n] : n < 100 ? [TENS[Math.floor(n / 10)], n % 10 ? SMALL[n % 10] : ''].join(' ').trim() : digits(n));
 const heading = (degrees: number) => digits(Math.round(degrees) % 360 || 360, 3);
+const THREE = new RegExp(`\\b(?:${DIGITS.join('|')})(?: (?:${DIGITS.join('|')})){2}\\b`, 'g');
+/** A call as it is shown: what is said figure by figure, a bearing above all, stands there as 030. */
+export const written = (text: string) => text.replace(THREE, (said) => said.split(' ').map((word) => DIGITS.indexOf(word)).join(''));
 const cardinal = (degrees: number) => ['north', 'north east', 'east', 'south east', 'south', 'south west', 'west', 'north west'][Math.round(degrees / 45) % 8];
 function height(metres: number) {
   const thousands = Math.round(metres / 304.8);
