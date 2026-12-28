@@ -134,6 +134,20 @@ export function place(items: { id: number; x: number; y: number }[], previous: M
   return corners;
 }
 
+/** The range is the distance from the centre of the scope to its nearer edge, between these. */
+export const reach = (range: number) => Math.min(120, Math.max(1, range));
+
+/** The view after two fingers went from `from` to `to` (pixels on the scope): the ground between them stays between them. */
+export function pinch<V extends Point & { range: number }>(view: V, from: Fingers, to: Fingers, { w, h }: { w: number; h: number }): V {
+  const apart = ([a, b]: Fingers) => Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  const between = ([a, b]: Fingers) => ({ x: (a.x + b.x) / 2 - w / 2, y: (a.y + b.y) / 2 - h / 2 });
+  const range = reach((view.range * apart(from)) / apart(to));
+  const mpp = (r: number) => (r * NM) / (Math.min(w, h) / 2);
+  const [was, is] = [between(from), between(to)];
+  return { ...view, range, x: view.x + was.x * mpp(view.range) - is.x * mpp(range), z: view.z - was.y * mpp(view.range) + is.y * mpp(range) };
+}
+export type Fingers = readonly [{ x: number; y: number }, { x: number; y: number }];
+
 export const altitude = (metres: number, metric: boolean) => (metric ? `${Math.round(metres)} m` : String(Math.max(0, Math.round((metres * 3.28084) / 100))).padStart(3, '0'));
 export const speed = (ms: number, metric: boolean) => (metric ? `${Math.round(ms * 3.6)}` : `${Math.round(ms * 1.94384)}`);
 export const distance = (miles: number, metric: boolean) => (metric ? `${(miles * 1.852).toFixed(1)} km` : `${miles.toFixed(1)} nm`);

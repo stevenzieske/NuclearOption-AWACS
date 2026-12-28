@@ -26,6 +26,8 @@ const SHOW: [keyof Show, string][] = [
 function App() {
   const [theme, setTheme] = useStored('awacs.theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   const [stored, setToken] = useStored('awacs.token', '');
+  // Small screens only: the panel columns in place of the scope.
+  const [panels, setPanels] = useState(false);
   const token = SHARED ? location.hash.slice(1) : stored;
   const [metric, setMetric] = useStored('awacs.metric', false);
   const [brightness, setBrightness] = useStored('awacs.brightness', 0.45);
@@ -209,6 +211,9 @@ function App() {
         <button class="btn btn-sm btn-outline" disabled={!replay} onClick={live}>
           Back to live
         </button>
+        <button class="btn btn-sm btn-outline panels-toggle" aria-expanded={panels} onClick={() => setPanels(!panels)}>
+          {panels ? 'Scope' : 'Panels'}
+        </button>
         <button class="btn btn-sm btn-ghost btn-icon theme-toggle" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             {theme === 'dark' ? (
@@ -219,7 +224,7 @@ function App() {
           </svg>
         </button>
       </header>
-      <div class="body">
+      <div class={panels ? 'body panels' : 'body'}>
         <aside class="left">
           <section class="card hooked">
             <h2 class="panel-title">Hooked track</h2>
@@ -232,7 +237,7 @@ function App() {
             <ul class="stock">
               {listed.map(({ t, at }) => (
                 <li key={t.id} class={t.lost ? 'lost' : ''}>
-                  <button class="link" aria-current={t.id === hooked} onClick={() => setHooked(t.id)}>
+                  <button class="link" aria-current={t.id === hooked} onClick={() => (setHooked(t.id), setPanels(false))}>
                     <span class={`dot ${t.side}`} /> {t.id} {t.name}
                   </button>
                   <strong class="num">
@@ -262,6 +267,12 @@ function App() {
               setSetting(false);
             }}
           />
+          {/* A small screen has no column for the hooked track: it goes over the scope, until you tap beside it. */}
+          {track && (
+            <section class="card peek">
+              <Readout track={track} me={me} eye={eye} metric={metric} jammed={jammed} />
+            </section>
+          )}
           <div class="notes" aria-live="assertive">
             {incoming.map((t) => (
               <p class="note note-danger">
@@ -327,7 +338,7 @@ function App() {
               <span class="field-label">Map brightness</span>
               <input type="range" min="0" max="1" step="0.05" value={brightness} onInput={(e) => setBrightness(Number(e.currentTarget.value))} />
             </label>
-            <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting && !!eye} disabled={!eye} onClick={() => setSetting(!setting)}>
+            <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting && !!eye} disabled={!eye} onClick={() => (setSetting(!setting), setPanels(false))}>
               {setting && eye ? 'Click the scope' : 'Set bullseye'}
             </button>
             {!SHARED && <Share token={token} />}

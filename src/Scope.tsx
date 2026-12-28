@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { altitude, blockAt, distance, groups, isAir, NM, place, scatter, speed, type MapPicture, type Picture, type Point, type Track } from './scope.ts';
+import { altitude, blockAt, distance, groups, isAir, NM, place, scatter, speed, type MapPicture, type Picture, type Point, type Track, pinch, reach, type Fingers } from './scope.ts';
 import { framePath, ICONS } from './symbols.ts';
 
 export type View = { x: number; z: number; range: number; follow: boolean };
@@ -31,6 +31,9 @@ export function Scope({ picture, map, view, onView, show, brightness, vector, me
   const box = useRef<SVGSVGElement>(null);
   const corners = useRef(new Map<number, number>());
   const drag = useRef<{ x: number; y: number; view: View; moved: boolean } | null>(null);
+  // The fingers on the scope, and where they and the view were when the second one came down.
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const zoom = useRef<{ from: Fingers; view: View } | null>(null);
   const [{ w, h }, setSize] = useState({ w: 800, h: 600 });
 
   const me = picture.me === null ? undefined : picture.tracks.get(picture.me);
@@ -53,7 +56,7 @@ export function Scope({ picture, map, view, onView, show, brightness, vector, me
   const wheel = useRef<(e: WheelEvent) => void>(() => {});
   wheel.current = (e) => {
     e.preventDefault();
-    const range = Math.min(120, Math.max(1, view.range * (e.deltaY > 0 ? 1.2 : 1 / 1.2)));
+    const range = reach(view.range * (e.deltaY > 0 ? 1.2 : 1 / 1.2));
     onView({ ...view, x: centre.x, z: centre.z, range });
   };
   useEffect(() => {
@@ -89,23 +92,47 @@ export function Scope({ picture, map, view, onView, show, brightness, vector, me
       role="img"
       aria-label="Radar scope"
       onPointerDown={(e) => {
-        drag.current = { x: e.clientX, y: e.clientY, view: { ...view, x: centre.x, z: centre.z }, moved: false };
         e.currentTarget.setPointerCapture(e.pointerId);
+        const r = e.currentTarget.getBoundingClientRect();
+        fingers.current.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });
+        const [a, b] = fingers.current.values();
+        // A second finger turns a drag into a zoom, and neither of the two is then a click.
+        if (b) {
+          drag.current = null;
+          zoom.current = { from: [a, b], view: { ...view, x: centre.x, z: centre.z } };
+        } else drag.current = { x: e.clientX, y: e.clientY, view: { ...view, x: centre.x, z: centre.z }, moved: false };
       }}
       onPointerMove={(e) => {
+        if (fingers.current.has(e.pointerId)) {
+          const r = e.currentTarget.getBoundingClientRect();
+          fingers.current.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });
+        }
+        if (zoom.current) {
+          const [a, b] = fingers.current.values();
+          if (!b) return;
+          const next = pinch(zoom.current.view, zoom.current.from, [a, b], { w, h });
+          // While the scope follows you, two fingers change the range only.
+          return onView(view.follow && me ? { ...view, range: next.range } : { ...next, follow: false });
+        }
         const d = drag.current;
         if (!d) return;
         d.moved ||= Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4;
         if (d.moved) onView({ ...d.view, follow: false, x: d.view.x - (e.clientX - d.x) * mpp, z: d.view.z + (e.clientY - d.y) * mpp });
       }}
+      onPointerCancel={(e) => {
+        fingers.current.delete(e.pointerId);
+        zoom.current = drag.current = null;
+      }}
       onPointerUp={(e) => {
+        fingers.current.delete(e.pointerId);
+        zoom.current = null;
         const d = drag.current;
         drag.current = null;
         if (!d || d.moved) return;
         const at = world(e.clientX, e.clientY);
         const [near] = tracks
           .map((t) => ({ id: t.id, far: Math.hypot(t.x - at.x, t.z - at.z) / mpp }))
-          .filter((t) => t.far < 14)
+          .filter((t) => t.far < (e.pointerType === 'touch' ? 24 : 14))
           .sort((a, b) => a.far - b.far);
         onPick(near?.id ?? null, at);
       }}

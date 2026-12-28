@@ -48,13 +48,6 @@ aside form .input { flex: 1; }
   .topbar { flex-wrap: wrap; height: auto; padding-block: var(--space-2); }
   .spacer { display: none; }
 }
-@media (max-width: 700px) {
-  /* A phone has no room for columns: the map on top, the panels below, and the page scrolls. */
-  .body { flex-direction: column; overflow: auto; }
-  main { order: -1; flex: none; height: 60%; }
-  aside { width: 100%; overflow: visible; border: 0; border-top: 1px solid var(--border); }
-  .list, .list ul { flex: none; flex-wrap: nowrap; }
-}
 /* Room for the longest call, so what is below never moves when one is said. */
 .voice .said { height: 7.5em; overflow-y: auto; }
 #voice-settings { margin: auto; }
@@ -78,3 +71,27 @@ aside form .input { flex: 1; }
 .share .btn { flex: none; }
 .qr { display: block; width: min(100%, 260px); margin: 0 auto; background: #fff; }
 .share-url { font-family: var(--font-mono, monospace); font-size: 12px; overflow-wrap: anywhere; }
+
+/* A phone, upright or on its side: the scope takes the screen, and the panels open in its place.
+   The scope stays laid out underneath, so it keeps its size. */
+.panels-toggle, .peek { display: none; }
+@media (max-width: 700px), (max-height: 500px) {
+  .topbar { flex-wrap: wrap; height: auto; gap: var(--space-2); padding: var(--space-2); overflow: visible; }
+  .topbar .brand, .topbar .spacer, .topbar .record, .topbar .file, .topbar .play, .topbar .record ~ .btn:not(.panels-toggle, .theme-toggle) { display: none; }
+  .topbar .segmented .btn { min-width: 2.9em; }
+  .panels-toggle { display: inline-flex; margin-left: auto; }
+  .topbar .theme-toggle { margin-left: 0; }
+  .statusbar { gap: var(--space-2); justify-content: space-between; }
+  .statusbar span:nth-child(n) { width: auto; }
+  .statusbar span:nth-child(3) { display: none; }
+  .body { position: relative; flex-direction: column; }
+  main { position: absolute; inset: 0; }
+  aside { display: none; }
+  .body.panels { overflow: auto; background: var(--surface); }
+  .body.panels main { visibility: hidden; }
+  .body.panels aside { display: flex; position: relative; width: 100%; overflow: visible; border: 0; gap: var(--space-3); padding: var(--space-3); }
+  .body.panels .right { order: -1; }
+  .hooked { display: none; }
+  .list, .list ul { flex: none; flex-wrap: nowrap; }
+  .peek { display: flex; position: absolute; left: var(--space-2); bottom: var(--space-2); width: min(20rem, calc(100% - 2 * var(--space-2))); max-height: 60%; overflow: auto; box-sizing: border-box; }
+}

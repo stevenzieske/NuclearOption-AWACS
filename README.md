@@ -89,7 +89,7 @@ The start script runs the voice service for as long as the game runs, writes the
 
 ## Phone or tablet
 
-Tick **Share with phones** under Display on the scope and scan the QR code with a device in the same network; the **QR code** button shows it again. The device gets a view-only scope; the voice stays on the computer. A new code is made each time sharing is switched on, and sharing ends with the game.
+Tick **Share with phones** under Display on the scope and scan the QR code with a device in the same network; the **QR code** button shows it again. The device gets a view-only scope; the voice stays on the computer. On a phone the scope fills the screen: pinch to zoom, drag to move, tap a track for its details, and **Panels** holds the display settings and the track list. A new code is made each time sharing is switched on, and sharing ends with the game.
 
 If the page does not load, your firewall blocks TCP port 42682. With `ufw`, allow your own network, for example `sudo ufw allow from 192.168.1.0/24 to any port 42682 proto tcp`. Windows asks once whether to allow Python. The connection is plain HTTP, so use it in your own network only.
 

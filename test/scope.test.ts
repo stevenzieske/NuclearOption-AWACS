@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { aspect, braa, groups, newPicture, place, scatter, step, type Snapshot, type Unit } from '../src/scope.ts';
+import { aspect, braa, groups, newPicture, pinch, place, scatter, step, type Snapshot, type Unit } from '../src/scope.ts';
 
 const NM = 1852;
 const unit = (u: Partial<Unit> = {}): Unit => ({ id: 1, side: 'hostile', kind: 'air', name: 'Test', x: 0, z: 0, alt: 1000, seen: true, age: 0, ...u });
@@ -93,4 +93,19 @@ test('a data block keeps its corner while it fits and moves only when covered', 
   const covered = place([{ id: 1, x: 100, y: 100 }, { id: 2, x: 100, y: 130 }], new Map(), size);
   assert.equal(covered.get(1), 0);
   assert.notEqual(covered.get(2), 0);
+});
+
+test('two fingers zoom about the point between them and drag it along', () => {
+  const size = { w: 400, h: 800 };
+  const start = { x: 1000, z: 2000, range: 20 };
+  const mpp = (range: number) => (range * NM) / 200;
+  const fingers = (ax: number, ay: number, bx: number, by: number) => [{ x: ax, y: ay }, { x: bx, y: by }] as const;
+  // Spread to twice as far apart, the point between them unmoved: half the range, and the same ground under it.
+  const zoomed = pinch(start, fingers(250, 400, 350, 400), fingers(200, 400, 400, 400), size);
+  assert.equal(zoomed.range, 10);
+  assert.equal(zoomed.x + 100 * mpp(10), 1000 + 100 * mpp(20));
+  assert.equal(zoomed.z, 2000);
+  // Both fingers move down by 100: the ground follows them, so the centre moves north.
+  assert.equal(pinch(start, fingers(150, 400, 250, 400), fingers(150, 500, 250, 500), size).z, 2000 + 100 * mpp(20));
+  assert.equal(pinch(start, fingers(199, 400, 201, 400), fingers(0, 400, 400, 400), size).range, 1);
 });
