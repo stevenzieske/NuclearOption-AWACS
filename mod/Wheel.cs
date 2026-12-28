@@ -177,24 +177,27 @@ internal sealed class Wheel
 
     private List<Entry> Entries()
     {
+        // At the top of every ring, so it is always in the same place.
         var back = Ring("Back", "back", "main");
+        back.Note = "BACK";
         var female = (string)state["voice"] == "mary" || (string)state["voice"] == "eve";
         switch (page)
         {
             case "voice":
                 return new List<Entry>
                 {
+                    back,
                     Toggle("Voice", "power", "voiceOn"),
                     new Entry { Label = female ? "Voice: female" : "Voice: male", Note = female ? "F" : "M", Icon = "gender", Usable = Connected, Do = () => Command("voice", female ? "michael" : "mary") },
                     Volume("Louder", "volup", 10),
                     Volume("Quieter", "voldown", -10),
                     Toggle("Urgent delivery", "urgent", "urgency"),
                     Toggle("Vary small talk", "chat", "varied"),
-                    back,
                 };
             case "calls":
                 return new List<Entry>
                 {
+                    back,
                     Call("Picture", "picture", "picture"),
                     Call("Threat, merged", "threat", "threat", "merged"),
                     Toggle("Tripwire", "tripwire", "tripwire"),
@@ -202,17 +205,16 @@ internal sealed class Wheel
                     Call("Check-in", "checkin", "checkin"),
                     Call("Tower", "tower", "tower"),
                     Toggle("Ground picture", "ground", "ground"),
-                    back,
                 };
             case "scope":
                 return new List<Entry>
                 {
+                    back,
                     Zoom("Zoom in", "zoomin", -1),
                     Zoom("Zoom out", "zoomout", 1),
                     new Entry { Label = "Centre on me", Icon = "centre", Usable = Connected, Do = () => Command("follow", true) },
                     Toggle("Bullseye", "bullseye", "bulls"),
                     new Entry { Label = $"Picture text: {Word(panel.Value)}", Note = Word(panel.Value), Icon = "panel", Do = () => panel.Value = !panel.Value },
-                    back,
                 };
             default:
                 return new List<Entry>
