@@ -130,16 +130,6 @@ public class Plugin : BaseUnityPlugin
         wheel.Update(!ReferenceEquals(side, null));
     }
 
-    private void OnGUI()
-    {
-        if (server == null) return;
-        try { wheel.Draw(); }
-        catch (Exception e)
-        {
-            if (e.ToString() != wheelError) Logger.LogError(wheelError = e.ToString());
-        }
-    }
-
     /// <summary>The keys that ask the controller for something.</summary>
     private void Requests()
     {

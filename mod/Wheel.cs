@@ -40,7 +40,7 @@ internal sealed class Wheel
     private Vector2 pointer;
     private int chosen = -1;
     private readonly Face face = new Face();
-    private GUIStyle words;
+    private readonly Readout readout = new Readout();
 
     public Wheel(ConfigFile config, Action<string> send)
     {
@@ -79,6 +79,7 @@ internal sealed class Wheel
     /// <summary>Every frame. flying: in a mission, so there is something to ask and set.</summary>
     public void Update(bool flying)
     {
+        readout.Show(flying && panel.Value && Connected && !Away ? (string)state["picture"] : null);
         if (!flying || Away || NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField || (!grip.Open && RadialMenuMain.IsInUse()))
         {
             grip.Close(Binding.Held);
@@ -226,30 +227,6 @@ internal sealed class Wheel
                     Ring("Calls", "calls", "calls"),
                     Ring("Scope", "scope", "scope"),
                 };
-        }
-    }
-
-    /// <summary>The last picture call, top right.</summary>
-    public void Draw()
-    {
-        if (Away) return;
-        if (words == null)
-        {
-            words = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft, fontSize = 18, wordWrap = true, richText = false };
-            words.normal.textColor = Color.white;
-        }
-        // Drawn as on a screen 1080 high, whatever its size.
-        var scale = Screen.height / 1080f;
-        GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
-        var width = Screen.width / scale;
-
-        var picture = (string)state["picture"];
-        if (panel.Value && Connected && !string.IsNullOrEmpty(picture))
-        {
-            var content = new GUIContent(picture);
-            var height = words.CalcHeight(content, 420);
-            GUI.Box(new Rect(width - 450, 90, 440, height + 20), GUIContent.none);
-            GUI.Label(new Rect(width - 440, 100, 420, height), content, words);
         }
     }
 }
