@@ -59,7 +59,7 @@ General UI (top bar, settings, buttons, dialogs, status bar) follows the T-Rext 
 
 ## Wheel and picture text in the game
 
-Built 2026-12-28, not yet tried in flight. The mod draws its own wheel (bound to a key or button in the game's Controls settings) and the last picture call at the top right. Settings and call texts live in the page: the wheel sends commands on the stream (`ask` events, which phones never get), and the page reports its state and the picture text back by `POST` to the mod, with the same token, `Origin` and `Host` checks, at most 4 KB. The mod drops a page it has not heard for 12 s. The mod still changes nothing in the game beyond holding the view still while the wheel is open.
+Built 2026-12-28, not yet tried in flight. The mod builds its wheel from the parts of the game's own radial menu (same place, ring, colours and font), binds it with a line added to the game's Controls settings, and shows the last picture call at the top right. The wheel needs that game menu, so it opens only where the game has one. Settings and call texts live in the page: the wheel sends commands on the stream (`ask` events, which phones never get), and the page reports its state and the picture text back by `POST` to the mod, with the same token, `Origin` and `Host` checks, at most 4 KB. The mod drops a page it has not heard for 12 s. The mod still changes nothing in the game beyond holding the view still while the wheel is open.
 
 ## Calls
 

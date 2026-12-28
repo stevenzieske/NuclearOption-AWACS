@@ -144,7 +144,7 @@ Start the voice first. There is no answer before your check-in. Change the keys 
 
 ### The wheel in the game
 
-In the game's **Settings → Controls**, click **AWACS menu** (bottom left) and press the key or button you want for it. Hold it, point with the mouse or stick at an entry and let go. A short tap keeps the wheel open; press again to choose.
+In the game's **Settings → Controls**, click the **AWACS menu** line under **Open Control Bindings Menu** and press the key or button you want for it. Hold it, point with the mouse or stick at an entry and let go. A short tap keeps the wheel open; press again to choose.
 
 | Ring | Entries |
 |---|---|

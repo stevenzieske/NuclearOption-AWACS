@@ -6,6 +6,8 @@ using HarmonyLib;
 using Newtonsoft.Json.Linq;
 using Rewired;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace NuclearOptionAwacs;
 
@@ -15,17 +17,16 @@ namespace NuclearOptionAwacs;
 /// </summary>
 internal sealed class Wheel
 {
-    private sealed class Entry
+    internal sealed class Entry
     {
-        public string Label, Icon;
+        /// <summary>Note: what stands under the icon, as the game writes a weapon's count.</summary>
+        public string Label, Icon, Note;
         public Action Do;
         public bool Usable = true;
         /// <summary>The wheel stays open after it: another ring, or a step one may want to repeat.</summary>
         public bool Stays;
     }
 
-    // In the order of icons.png, as icons.py draws it.
-    private static readonly string[] Icons = { "bogey", "declare", "picture", "voice", "calls", "scope", "power", "gender", "volup", "voldown", "urgent", "chat", "threat", "tripwire", "sam", "checkin", "tower", "ground", "zoomin", "zoomout", "centre", "bullseye", "panel", "back" };
     private static readonly int[] Ranges = { 5, 10, 20, 40, 80 };
     /// <summary>Seconds without a report after which the scope counts as gone.</summary>
     private const float Fresh = 12;
@@ -45,8 +46,9 @@ internal sealed class Wheel
     private bool capturing;
     private ControlsMenu controls;
     private float look;
-    private Texture2D icons, disc;
-    private GUIStyle label, words;
+    private readonly Face face = new Face();
+    private Button row;
+    private GUIStyle words;
 
     public Wheel(ConfigFile config, Action<string> send)
     {
@@ -92,11 +94,13 @@ internal sealed class Wheel
             look = Time.unscaledTime + 0.5f;
             controls = UnityEngine.Object.FindAnyObjectByType<ControlsMenu>();
         }
+        if (controls != null) Row();
         if (capturing) { Capture(); return; }
         if (!flying || controls != null || Away || NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField || (!grip.Open && RadialMenuMain.IsInUse()))
         {
             grip.Close(Held());
             IsOpen = false;
+            face.Hide();
             return;
         }
         var act = grip.Update(Held(), Time.unscaledTime);
@@ -121,6 +125,51 @@ internal sealed class Wheel
             }
         }
         IsOpen = grip.Open;
+        if (!IsOpen)
+        {
+            face.Hide();
+            return;
+        }
+        var shown = Entries();
+        var centre = chosen >= 0 && chosen < shown.Count ? shown[chosen].Label : "AWACS";
+        if (!Connected) centre += "\nScope not connected";
+        else if (!string.IsNullOrEmpty((string)state["problem"])) centre += "\n" + (string)state["problem"];
+        if (!face.Show(shown, chosen, centre))
+        {
+            grip.Close(Held());
+            IsOpen = false;
+        }
+    }
+
+    /// <summary>A line of its own under the game's button for the control bindings.</summary>
+    private void Row()
+    {
+        if (row == null)
+        {
+            var panelOf = controls.transform.Find("Scroll View/Viewport/Content/BindingsPanel");
+            var like = panelOf == null ? null : panelOf.Find("Edit Control Bindings");
+            if (like == null) return;
+            row = UnityEngine.Object.Instantiate(like.gameObject, panelOf).GetComponent<Button>();
+            row.name = "AwacsMenuControl";
+            // Its own click: the copy would open the game's bindings otherwise.
+            row.onClick = new Button.ButtonClickedEvent();
+            row.onClick.AddListener(() =>
+            {
+                capturing = true;
+                // So that the key being bound does not press this button again.
+                EventSystem.current?.SetSelectedGameObject(null);
+            });
+            var height = panelOf.GetComponent<LayoutElement>();
+            if (height != null)
+            {
+                // Before the first layout the panel may not have its height yet; the game's is 120.
+                var more = Mathf.Max(height.preferredHeight, ((RectTransform)panelOf).rect.height, 120) + 50;
+                (height.minHeight, height.preferredHeight) = (more, more);
+            }
+        }
+        var bound = control.Value.Split('|');
+        var text = row.GetComponentInChildren<Text>(true);
+        if (text != null) text.text = capturing ? "Press a key or button (Esc cancels)" : "AWACS menu: " + (bound.Length > 4 ? bound[4] : "not set");
     }
 
     private void Aim()
@@ -178,10 +227,11 @@ internal sealed class Wheel
 
     private Entry Ask(string name, string icon, string what) => new Entry { Label = name, Icon = icon, Do = () => send("\"" + what + "\"") };
     private Entry Ring(string name, string icon, string to) => new Entry { Label = name, Icon = icon, Do = () => page = to, Stays = true };
-    private Entry Toggle(string name, string icon, string set) => new Entry { Label = $"{name}: {Word(On(set))}", Icon = icon, Usable = Connected, Do = () => Command(set, !On(set)) };
+    private Entry Toggle(string name, string icon, string set) => new Entry { Label = $"{name}: {Word(On(set))}", Note = Word(On(set)), Icon = icon, Usable = Connected, Do = () => Command(set, !On(set)) };
     private Entry Call(string name, string icon, params string[] kinds) => new Entry
     {
         Label = $"{name}: {Word(Calls(kinds[0]))}",
+        Note = Word(Calls(kinds[0])),
         Icon = icon,
         Usable = Connected,
         Do = () =>
@@ -190,12 +240,12 @@ internal sealed class Wheel
             Command("call", !Calls(kinds[0]), new JArray(kinds));
         },
     };
-    private Entry Volume(string name, string icon, int by) => new Entry { Label = $"{name} ({(int?)state["volume"] ?? 0})", Icon = icon, Usable = Connected, Stays = true, Do = () => Command("volume", Mathf.Clamp(((int?)state["volume"] ?? 80) + by, 0, 100)) };
+    private Entry Volume(string name, string icon, int by) => new Entry { Label = $"{name} ({(int?)state["volume"] ?? 0})", Note = $"{(int?)state["volume"] ?? 0}", Icon = icon, Usable = Connected, Stays = true, Do = () => Command("volume", Mathf.Clamp(((int?)state["volume"] ?? 80) + by, 0, 100)) };
     private Entry Zoom(string name, string icon, int by)
     {
         var at = Array.IndexOf(Ranges, (int?)state["range"] ?? 20);
         var to = Ranges[Mathf.Clamp(at + by, 0, Ranges.Length - 1)];
-        return new Entry { Label = $"{name} ({(int?)state["range"] ?? 0} nm)", Icon = icon, Usable = Connected, Stays = true, Do = () => Command("range", to) };
+        return new Entry { Label = $"{name} ({(int?)state["range"] ?? 0} nm)", Note = $"{(int?)state["range"] ?? 0}", Icon = icon, Usable = Connected, Stays = true, Do = () => Command("range", to) };
     }
 
     private List<Entry> Entries()
@@ -208,7 +258,7 @@ internal sealed class Wheel
                 return new List<Entry>
                 {
                     Toggle("Voice", "power", "voiceOn"),
-                    new Entry { Label = female ? "Voice: female" : "Voice: male", Icon = "gender", Usable = Connected, Do = () => Command("voice", female ? "michael" : "mary") },
+                    new Entry { Label = female ? "Voice: female" : "Voice: male", Note = female ? "F" : "M", Icon = "gender", Usable = Connected, Do = () => Command("voice", female ? "michael" : "mary") },
                     Volume("Louder", "volup", 10),
                     Volume("Quieter", "voldown", -10),
                     Toggle("Urgent delivery", "urgent", "urgency"),
@@ -234,7 +284,7 @@ internal sealed class Wheel
                     Zoom("Zoom out", "zoomout", 1),
                     new Entry { Label = "Centre on me", Icon = "centre", Usable = Connected, Do = () => Command("follow", true) },
                     Toggle("Bullseye", "bullseye", "bulls"),
-                    new Entry { Label = $"Picture text: {Word(panel.Value)}", Icon = "panel", Do = () => panel.Value = !panel.Value },
+                    new Entry { Label = $"Picture text: {Word(panel.Value)}", Note = Word(panel.Value), Icon = "panel", Do = () => panel.Value = !panel.Value },
                     back,
                 };
             default:
@@ -250,22 +300,19 @@ internal sealed class Wheel
         }
     }
 
+    /// <summary>The last picture call, top right.</summary>
     public void Draw()
     {
-        if (icons == null) Make();
+        if (controls != null || Away) return;
+        if (words == null)
+        {
+            words = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft, fontSize = 18, wordWrap = true, richText = false };
+            words.normal.textColor = Color.white;
+        }
         // Drawn as on a screen 1080 high, whatever its size.
         var scale = Screen.height / 1080f;
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
         var width = Screen.width / scale;
-
-        if (controls != null)
-        {
-            var bound = control.Value.Split('|');
-            var name = bound.Length > 4 ? bound[4] : "not set";
-            if (GUI.Button(new Rect(20, 1080 - 70, 420, 50), capturing ? "Press a key or button (Esc cancels)" : $"AWACS menu: {name}  -  click to set")) capturing = true;
-            return;
-        }
-        if (Away) return;
 
         var picture = (string)state["picture"];
         if (panel.Value && Connected && !string.IsNullOrEmpty(picture))
@@ -275,48 +322,5 @@ internal sealed class Wheel
             GUI.Box(new Rect(width - 450, 90, 440, height + 20), GUIContent.none);
             GUI.Label(new Rect(width - 440, 100, 420, height), content, words);
         }
-
-        if (!IsOpen) return;
-        var centre = new Vector2(width / 2, 540);
-        Circle(centre, 330, new Color(0.02f, 0.05f, 0.08f, 0.75f));
-        var entries = Entries();
-        for (var i = 0; i < entries.Count; i++)
-        {
-            var turn = 2 * Mathf.PI * i / entries.Count;
-            var at = centre + new Vector2(Mathf.Sin(turn), -Mathf.Cos(turn)) * 225;
-            if (i == chosen) Circle(at, 74, new Color(0.2f, 0.75f, 0.45f, 0.55f));
-            GUI.color = entries[i].Usable ? Color.white : new Color(1, 1, 1, 0.35f);
-            var icon = Math.Max(0, Array.IndexOf(Icons, entries[i].Icon));
-            GUI.DrawTextureWithTexCoords(new Rect(at.x - 28, at.y - 46, 56, 56), this.icons, new Rect((float)icon / Icons.Length, 0, 1f / Icons.Length, 1));
-            GUI.Label(new Rect(at.x - 85, at.y + 12, 170, 44), entries[i].Label, label);
-            GUI.color = Color.white;
-        }
-        var said = chosen >= 0 && chosen < entries.Count ? entries[chosen].Label : "AWACS";
-        if (!Connected) said += "\nScope not connected";
-        else if (!string.IsNullOrEmpty((string)state["problem"])) said += "\n" + (string)state["problem"];
-        GUI.Label(new Rect(centre.x - 120, centre.y - 60, 240, 120), said, label);
-    }
-
-    private void Circle(Vector2 centre, float radius, Color colour) =>
-        GUI.DrawTexture(new Rect(centre.x - radius, centre.y - radius, 2 * radius, 2 * radius), disc, ScaleMode.StretchToFill, true, 0, colour, 0, 0);
-
-    private void Make()
-    {
-        icons = new Texture2D(2, 2);
-        using (var stream = typeof(Wheel).Assembly.GetManifestResourceStream("icons.png"))
-        {
-            var bytes = new byte[stream.Length];
-            for (var read = 0; read < bytes.Length;) read += stream.Read(bytes, read, bytes.Length - read);
-            icons.LoadImage(bytes);
-        }
-        const int size = 256;
-        disc = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        for (var y = 0; y < size; y++)
-            for (var x = 0; x < size; x++)
-                disc.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(size / 2f - Vector2.Distance(new Vector2(x, y), new Vector2(size / 2f, size / 2f)))));
-        disc.Apply();
-        label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontSize = 16, wordWrap = true, richText = false };
-        label.normal.textColor = Color.white;
-        words = new GUIStyle(label) { alignment = TextAnchor.UpperLeft, fontSize = 18 };
     }
 }
