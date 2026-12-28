@@ -316,14 +316,14 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
             <input
               class="input"
               type="number"
-              min="20"
-              max="80"
-              step="5"
+              min="2"
+              max="200"
+              step="1"
               defaultValue={tripwire.miles}
               disabled={!tripwire.on}
               onChange={(e) => {
                 const value = e.currentTarget.valueAsNumber;
-                const kept = Number.isFinite(value) ? Math.min(80, Math.max(20, value)) : tripwire.miles;
+                const kept = Number.isFinite(value) ? Math.min(200, Math.max(2, value)) : tripwire.miles;
                 e.currentTarget.value = String(kept);
                 setTripwire({ ...tripwire, miles: kept });
               }}

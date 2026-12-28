@@ -424,7 +424,7 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
     }
     // Your own line, once per group. What is inside it at the first look is in the picture already.
     if (me && setup.tripwire && range <= setup.tripwire) {
-      if (!first && !urgent && range > THREAT && ids.every((id) => !memory.tripped.has(id))) calls.push({ kind: 'tripwire', ids }), (urgent = made('tripwire'));
+      if (!first && !urgent && ids.every((id) => !memory.tripped.has(id))) calls.push({ kind: 'tripwire', ids }), (urgent = made('tripwire'));
       ids.forEach((id) => memory.tripped.add(id));
     }
     // Far enough out again, the next time counts anew.

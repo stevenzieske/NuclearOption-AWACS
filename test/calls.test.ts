@@ -348,3 +348,11 @@ test('a tripwire stands for the new group call, stays out of the way of a threat
   assert.equal(at(far, { kind: 'tripwire', ids: [2] }, trip), null);
   assert.equal(at(snap(0, [foe({ z: 30 * NM })]), { kind: 'tripwire', ids: [2] }, setup), null);
 });
+
+test('a tripwire inside the threat range is called as the group crosses it', () => {
+  const at_ = (time: number, range: number) => snap(time, [foe({ z: range * NM })]);
+  const calls = fly([at_(0, 30), at_(1, 14), at_(2, 9), at_(3, 8)], { ...setup, tripwire: 10 });
+  assert.match(calls[1].join(' '), /Threat!/);
+  assert.match(calls[2].join(' '), /tripwire/);
+  assert.deepEqual(calls[3], []);
+});
