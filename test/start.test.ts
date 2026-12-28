@@ -49,7 +49,7 @@ test('the Windows start script does the same', { skip: process.platform === 'win
   script(join(dir, 'bin/explorer'), `echo "$1" > '${join(dir, 'opened')}'`);
   script(join(game, 'NuclearOption.exe'), 'sleep 0.5; echo "game $1"; exit 3');
   copyFileSync('start.mjs', join(dir, 'start.mjs'));
-  const run = spawnSync(process.execPath, [join(dir, 'start.mjs'), join(game, 'NuclearOption.exe'), '-x'], { encoding: 'utf8', timeout: 10000, env: { PATH: `${join(dir, 'bin')}:${process.env.PATH}`, AWACS_VOICE_PORT: '1' } });
+  const run = spawnSync(process.execPath, [join(dir, 'start.mjs'), join(game, 'NuclearOption.exe'), '-x'], { encoding: 'utf8', timeout: 10000, env: { PATH: `${join(dir, 'bin')}:${process.env.PATH}`, AWACS_VOICE_PORT: '1', AWACS_THERE_PORT: '42794' } });
   assert.equal(run.status, 3);
   assert.match(run.stdout, /game -x/);
   assert.equal(readFileSync(join(dir, 'dist/token.js'), 'utf8'), `window.AWACS_TOKEN = "${token}";\n`);

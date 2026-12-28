@@ -37,7 +37,7 @@ const there = () =>
     });
     const found = (yes) => (clearTimeout(timer), server.close(), server.closeAllConnections(), done(yes));
     const timer = setTimeout(found, 3000, false);
-    server.on('error', () => found(false)).listen(42683, '127.0.0.1');
+    server.on('error', () => found(false)).listen(Number(process.env.AWACS_THERE_PORT ?? 42683), '127.0.0.1');
   });
 
 const page = join(here, 'dist/index.html');
