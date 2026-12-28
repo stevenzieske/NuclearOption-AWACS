@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ask, MERGE, newMemory, picker, say, THREAT, watch, written, type Ask, type Call, type Kind, type Setup } from './calls.ts';
+import { ask, inCockpit, MERGE, newMemory, picker, say, THREAT, watch, written, type Ask, type Call, type Kind, type Setup } from './calls.ts';
 import { LEVELS, record, SOUNDS, transmit, type Levels } from './radio.ts';
 import { report, type Command } from './remote.ts';
 import type { Picture } from './scope.ts';
@@ -7,7 +7,7 @@ import { speaker, retry } from './speaker.ts';
 import { useStored } from './stored.ts';
 
 const PORT = 42681;
-// How long the game keeps showing a picture call after it has been said.
+// How long the game keeps showing a call after it has been said.
 const TEXT_STAYS = 20_000;
 const VOICES = [
   ['mary', 'Female: Mary'],
@@ -36,6 +36,16 @@ const CALLS: [Kind, string, string][] = [
   ['mine', 'My side of the radio', 'Speaks your own lines, such as the check-in and your reports. Without it you only hear the answers.'],
   ['sunrise', 'Sunrise', 'Said when the controller comes on station.'],
   ['sunset', 'Sunset', 'Said when the controller leaves: voice stopped, scope closed or mission over.'],
+];
+
+// Every call that can stand as text in the cockpit: those above, and the ones that have no switch of their own there.
+const TEXTS: [Kind, string, string][] = [
+  ...CALLS,
+  ['ground', 'Ground picture', 'The groups of hostile ground units.'],
+  ['tripwire', 'Tripwire', 'The early warning at the tripwire distance.'],
+  ['bogey', 'Bogey dope', 'The answer to your bogey dope.'],
+  ['declare', 'Declare', 'Whose side a target is on.'],
+  ['home', 'Vector home', 'The way to your nearest airfield.'],
 ];
 
 const SOUND_HELP: Record<string, string> = {
@@ -76,6 +86,7 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
   const [levels, setLevels] = useStored<Levels>('awacs.levels', LEVELS);
   const [urgency, setUrgency] = useStored('awacs.urgency', true);
   const [off, setOff] = useStored<Kind[]>('awacs.off', []);
+  const [texts, setTexts] = useStored<Kind[]>('awacs.texts', ['picture']);
   const [every, setEvery] = useStored('awacs.every', { minutes: 5, spread: 1 });
   const [ground, setGround] = useStored('awacs.ground', false);
   const [tripwire, setTripwire] = useStored('awacs.tripwire', { on: false, miles: 40 });
@@ -86,17 +97,18 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
   const pick = useRef(picker()).current;
   const [problem, setProblem] = useState('');
   const [said, setSaid] = useState('');
-  // The last picture call, which the game shows as text while it is said and for a while after.
+  // The last call chosen for it, which the game shows as text while it is said and for a while after.
   const [told, setTold] = useState('');
   const expiry = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const pictureSaid = useRef('');
+  // What kind of call say again repeats.
+  const saidKind = useRef<Kind>(undefined);
   const memory = useRef(newMemory());
   const audio = useRef<AudioContext | null>(null);
   const last = useRef<AudioBuffer | null>(null);
   // What the queue reads when a call's turn comes, which may be after this render.
   const setup: Setup = { you, us, bullseye, off, every, hold, ground, checkin: true, tower: true, bingo: bingo / 100, tripwire: tripwire.on ? tripwire.miles : undefined, threat, merge, vary: varied ? pick : undefined };
-  const now = useRef({ picture, setup, voice, token, levels, urgency });
-  now.current = { picture, setup, voice, token, levels, urgency };
+  const now = useRef({ picture, setup, voice, token, levels, urgency, texts });
+  now.current = { picture, setup, voice, token, levels, urgency, texts };
 
   // Speaks a queue's calls into one audio output: the radio's, or the one for trying the voice.
   const into = (output: { current: AudioContext | null }) => async (call: Call, signal: AbortSignal) => {
@@ -130,10 +142,8 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
       setProblem('');
       setSaid(written(text));
       // What say again repeats: the controller's own lines, but no missile warning, which is stale a moment later.
-      if (!['mine', 'tower', 'test', 'missile', 'sunrise', 'sunset', 'again'].includes(call.kind)) memory.current.said = text;
-      if (call.kind === 'picture') pictureSaid.current = text;
-      // A repeated picture shows its text again.
-      const shown = call.kind === 'picture' || (call.kind === 'again' && call.text === pictureSaid.current);
+      if (!['mine', 'tower', 'test', 'missile', 'sunrise', 'sunset', 'again'].includes(call.kind)) (memory.current.said = text), (saidKind.current = call.kind);
+      const shown = inCockpit(call, now.current.texts, saidKind.current);
       if (shown) {
         clearTimeout(expiry.current);
         setTold(written(text));
@@ -422,6 +432,10 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
             {check('Ground picture', 'With each picture, also the groups of hostile ground units on your map.', ground, setGround)}
             {check('Tripwire', 'An early warning when a hostile group crosses the tripwire distance.', tripwire.on, (made) => setTripwire({ ...tripwire, on: made }))}
           </div>
+          <h3 class="panel-title" title="Which calls also stand as text under the weapon boxes of the HUD.">
+            Show in the cockpit
+          </h3>
+          <div class="checks">{TEXTS.map(([kind, label, help]) => check(label, help, texts.includes(kind), (shown) => setTexts(shown ? [...texts, kind] : texts.filter((k) => k !== kind))))}</div>
           <div class="interval">
             {minutes('minutes', 'Picture every (min)', 1, 'How often the picture is repeated.')}
             {minutes('spread', 'Give or take (min)', 0, 'How much earlier or later the next picture may come, by chance.')}

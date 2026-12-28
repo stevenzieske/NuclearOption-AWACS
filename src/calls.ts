@@ -39,6 +39,12 @@ export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2
  * check-in come before anything the controller tells, save a missile. */
 export const rank = (call: Call) => (call.step === 'mayday' ? PRIORITY.mayday : call.step === 'up' || call.step === 'handoff' ? 0.5 : call.step === 'asked' ? PRIORITY.mine : PRIORITY[call.kind]);
 
+/** Whether a call also stands as text in the cockpit; say again goes by the line it repeats. */
+export const inCockpit = (call: Call, chosen: Kind[], repeated?: Kind) => {
+  const kind = call.kind !== 'again' ? call.kind : call.text ? repeated : undefined;
+  return kind !== undefined && chosen.includes(kind);
+};
+
 /** Miles, unless the setup says otherwise. */
 export const THREAT = 15;
 const POPUP = 20;

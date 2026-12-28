@@ -216,7 +216,7 @@ internal sealed class Wheel
                     Zoom("Zoom out", "zoomout", 1),
                     new Entry { Label = "Centre on me", Icon = "centre", Usable = Connected, Do = () => Command("follow", true) },
                     Toggle("Bullseye", "bullseye", "bulls"),
-                    new Entry { Label = $"Picture text: {Word(panel.Value)}", Note = Word(panel.Value), Icon = "panel", Stays = true, Do = () => panel.Value = !panel.Value },
+                    new Entry { Label = $"Cockpit text: {Word(panel.Value)}", Note = Word(panel.Value), Icon = "panel", Stays = true, Do = () => panel.Value = !panel.Value },
                 };
             default:
                 return new List<Entry>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ask, newMemory, picker, say, watch, type Call, type Setup, written } from '../src/calls.ts';
+import { ask, inCockpit, newMemory, picker, say, watch, type Call, type Setup, written } from '../src/calls.ts';
 import { retry } from '../src/speaker.ts';
 import { newPicture, step, type Picture, type Snapshot, type Unit } from '../src/scope.ts';
 
@@ -501,4 +501,13 @@ test('say again repeats what the controller said last, in one piece', () => {
   // A line not said to you by name is repeated whole.
   memory.said = 'Magic, group faded, bullseye zero niner zero, ten.';
   assert.equal(heard()[1], 'Viper one one, Magic, I say again, Magic, group faded, bullseye zero niner zero, ten.');
+});
+
+test('a call shows in the cockpit when it is chosen; say again follows the line it repeats', () => {
+  assert.ok(inCockpit({ kind: 'sam', ids: [] }, ['sam']));
+  assert.ok(!inCockpit({ kind: 'picture', ids: [] }, ['sam']));
+  assert.ok(inCockpit({ kind: 'again', ids: [], text: 'x' }, ['sam'], 'sam'));
+  assert.ok(!inCockpit({ kind: 'again', ids: [], text: 'x' }, ['sam'], 'picture'));
+  // Nothing to repeat: whatever was said in an earlier mission does not count.
+  assert.ok(!inCockpit({ kind: 'again', ids: [] }, ['sam'], 'sam'));
 });

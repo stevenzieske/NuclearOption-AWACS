@@ -164,9 +164,9 @@ In the game's **Settings → Controls → Open Control Bindings Menu**, bind a k
 | Main | Close, Bogey dope, Declare, Picture, Vector home, Say again, Voice, Calls, Scope |
 | Voice | voice on or off, female or male, louder, quieter, urgent delivery, vary the small talk |
 | Calls | picture, threat and merged, tripwire, SAM, check-in, tower, ground picture |
-| Scope | zoom in and out, centre on me, bullseye, picture text |
+| Scope | zoom in and out, centre on me, bullseye, cockpit text |
 
-The last picture call also stands as text in the HUD, under the weapon and flare boxes, while the voice is on; it goes 20 seconds after the voice has finished. Settings in the wheel need the scope page open and connected. The first start of the voice may need one click on the page. The text can be turned off in the wheel.
+The last picture call also stands as text in the HUD, under the weapon and flare boxes, while the voice is on; it goes 20 seconds after the voice has finished. **Show in the cockpit** in the controller settings picks other calls to be shown the same way. Settings in the wheel need the scope page open and connected. The first start of the voice may need one click on the page. The text can be turned off in the wheel.
 
 The game saves the binding with your other ones. If you choose **Replace** for a key that is already taken, the game's own binding is removed and stays removed without the mod. **Restore defaults** clears the AWACS menu binding, and a game update could too; bind it again then.
 
