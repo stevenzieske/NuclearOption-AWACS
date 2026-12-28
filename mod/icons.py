@@ -29,6 +29,7 @@ ICONS = {
     'bullseye': 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2',
     'panel': 'M3 4h18v16H3zM13 7h5M13 10h5M13 13h3',
     'back': 'M10 6l-6 6 6 6M4 12h11a5 5 0 0 1 5 5v1',
+    'close': 'M6 6l12 12M18 6L6 18',
 }
 NAMES = list(ICONS)
 paths = ''.join(f'<path transform="translate({i * S + 8} 8) scale({(S - 16) / 24})" d="{d}"/>' for i, d in enumerate(ICONS.values()))

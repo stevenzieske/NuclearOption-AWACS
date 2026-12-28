@@ -155,13 +155,14 @@ internal sealed class Wheel
 
     private Entry Ask(string name, string icon, string what) => new Entry { Label = name, Icon = icon, Do = () => send("\"" + what + "\"") };
     private Entry Ring(string name, string icon, string to) => new Entry { Label = name, Icon = icon, Do = () => page = to, Stays = true };
-    private Entry Toggle(string name, string icon, string set) => new Entry { Label = $"{name}: {Word(On(set))}", Note = Word(On(set)), Icon = icon, Usable = Connected, Do = () => Command(set, !On(set)) };
+    private Entry Toggle(string name, string icon, string set) => new Entry { Label = $"{name}: {Word(On(set))}", Note = Word(On(set)), Icon = icon, Usable = Connected, Stays = true, Do = () => Command(set, !On(set)) };
     private Entry Call(string name, string icon, params string[] kinds) => new Entry
     {
         Label = $"{name}: {Word(Calls(kinds[0]))}",
         Note = Word(Calls(kinds[0])),
         Icon = icon,
         Usable = Connected,
+        Stays = true,
         Do = () =>
         {
             // One command for them all: two in a row could overtake each other on the page.
@@ -189,7 +190,7 @@ internal sealed class Wheel
                 {
                     back,
                     Toggle("Voice", "power", "voiceOn"),
-                    new Entry { Label = female ? "Voice: female" : "Voice: male", Note = female ? "F" : "M", Icon = "gender", Usable = Connected, Do = () => Command("voice", female ? "michael" : "mary") },
+                    new Entry { Label = female ? "Voice: female" : "Voice: male", Note = female ? "F" : "M", Icon = "gender", Usable = Connected, Stays = true, Do = () => Command("voice", female ? "michael" : "mary") },
                     Volume("Louder", "volup", 10),
                     Volume("Quieter", "voldown", -10),
                     Toggle("Urgent delivery", "urgent", "urgency"),
@@ -215,11 +216,13 @@ internal sealed class Wheel
                     Zoom("Zoom out", "zoomout", 1),
                     new Entry { Label = "Centre on me", Icon = "centre", Usable = Connected, Do = () => Command("follow", true) },
                     Toggle("Bullseye", "bullseye", "bulls"),
-                    new Entry { Label = $"Picture text: {Word(panel.Value)}", Note = Word(panel.Value), Icon = "panel", Do = () => panel.Value = !panel.Value },
+                    new Entry { Label = $"Picture text: {Word(panel.Value)}", Note = Word(panel.Value), Icon = "panel", Stays = true, Do = () => panel.Value = !panel.Value },
                 };
             default:
                 return new List<Entry>
                 {
+                    // Choosing closes the wheel anyway, so this has nothing else to do.
+                    new Entry { Label = "Close", Note = "CLOSE", Icon = "close", Do = () => { } },
                     Ask("Bogey dope", "bogey", "bogey"),
                     Ask("Declare", "declare", "declare"),
                     Ask("Picture", "picture", "picture"),

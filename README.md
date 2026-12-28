@@ -144,11 +144,11 @@ Start the voice first. There is no answer before your check-in. Change the keys 
 
 ### The wheel in the game
 
-In the game's **Settings → Controls → Open Control Bindings Menu**, bind a key or button to the **AWACS menu** line. Hold it, point with the mouse or stick at an entry and let go. A short tap keeps the wheel open; press again to choose.
+In the game's **Settings → Controls → Open Control Bindings Menu**, bind a key or button to the **AWACS menu** line. Hold it, point with the mouse or stick at an entry and let go. A short tap keeps the wheel open; press again to choose. It stays open while you switch settings; **Close** at the top of the first ring, or **Back** on the others, leads out.
 
 | Ring | Entries |
 |---|---|
-| Main | Bogey dope, Declare, Picture, Voice, Calls, Scope |
+| Main | Close, Bogey dope, Declare, Picture, Voice, Calls, Scope |
 | Voice | voice on or off, female or male, louder, quieter, urgent delivery, vary the small talk |
 | Calls | picture, threat and merged, tripwire, SAM, check-in, tower, ground picture |
 | Scope | zoom in and out, centre on me, bullseye, picture text |
