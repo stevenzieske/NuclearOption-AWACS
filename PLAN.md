@@ -231,7 +231,21 @@ Each step ends with something you can try.
 - Never commit game files, game DLLs, decompiled code, the token or voice model weights.
 - Installed game: `~/.local/share/Steam/steamapps/common/Nuclear Option`, build `11f64f2adfb3`, Unity with Mono, networking with Mirage.
 
+## Mod rules
+
+Read 2026-12-28 in the [EULA](https://store.steampowered.com/eula/2168680_eula_0) (last updated 2026-12-15). Not legal advice.
+
+| Rule | Where this mod stands |
+|---|---|
+| 5.1: mods are allowed if free, needing an owned copy of the game, and shipping no game assets, DLLs or decompiled code | met |
+| 5.2: show the given disclaimer prominently | in `README.md` |
+| 5.2: no unfair advantage in multiplayer | open: it shows only what your side knows, but calls it out, with missile warnings and air-defence ranges |
+| 4.1: no memory injection or unauthorised third-party programs that manipulate game memory or alter gameplay in multiplayer | open: BepInEx loads the mod into the game and it patches a few methods (view held under the wheel, an input action) |
+| 4.1: local telemetry tools "via supported interfaces" are fine | open: "supported interfaces" is not defined, and BepInEx is not named anywhere |
+| 9: violations can cost access to online play | single player is not affected |
+
+Shockfront publishes no rule on client mods beyond this (EULA, their GitHub server guide and two Steam threads read; Steam news and Discord not read). Its server guide asks `ModdedServer` to be set for server-side mods only. Server owners may have rules of their own. Ask Shockfront before recommending the mod for multiplayer.
+
 ## Open
 
-- Rules of the game and of servers on mods: not found yet (step 1).
-- GitHub repo: public or private.
+- Whether Shockfront allows this mod in multiplayer (see Mod rules).

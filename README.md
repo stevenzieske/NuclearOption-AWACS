@@ -12,7 +12,7 @@ On your second screen, showing and calling only what your own in-game map shows.
 
 For [Nuclear Option](https://store.steampowered.com/app/2168680/) on Linux and Windows. `PLAN.md` has the design.
 
-This is an unofficial community modification, not affiliated with or endorsed by Shockfront Studios.
+This project is an unofficial community modification and is not affiliated with, sponsored by, or endorsed by Shockfront Studios Pty Ltd. Original Nuclear Option assets, vehicle designs, audio, and code are Copyright Shockfront Studios Pty Ltd 2026. All rights reserved. Nuclear Option, the Nuclear Option logo, Shockfront Studios, the Shockfront Studios logo, and all associated logos, illustrations, images, names, vehicles, aircraft, locations, weapons, characters, and the distinctive likeness thereof, are either ® or ™, and/or © Shockfront Studios Pty Ltd, variably registered around the world. Developed and published by Shockfront Studios Pty Ltd. All other trademarks, logos, and copyrights are property of their respective owners.
 
 ![The AWACS scope: range rings around your aircraft, two hostile fighters as a group, an incoming missile and the track list](docs/scope.webp)
 
@@ -192,6 +192,7 @@ For a game in another Steam library, set `AWACS_TOKEN_FILE` to the path of that 
 
 ## Good to know
 
+- **Multiplayer is at your own risk.** The game's [license agreement](https://store.steampowered.com/eula/2168680_eula_0) allows non-commercial mods, but forbids ones that change the game's memory or give an unfair advantage in multiplayer. Nobody has ruled on where this mod stands.
 - The mod listens on `127.0.0.1:42680`, the voice service on `127.0.0.1:42681`. Both serve only your computer, and the mod only reads from the game.
 - The browser keeps the token for every page opened from disk, and any HTML file on this computer could load `dist/token.js`. Don't share the `dist` folder.
 - After `git pull`, run `pnpm build` and `dotnet build -c Release mod` again and copy the mod once more.
