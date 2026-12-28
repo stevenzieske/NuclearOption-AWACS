@@ -144,7 +144,7 @@ Start the voice first. There is no answer before your check-in. Change the keys 
 
 ### The wheel in the game
 
-In the game's **Settings → Controls**, click the **AWACS menu** line under **Open Control Bindings Menu** and press the key or button you want for it. Hold it, point with the mouse or stick at an entry and let go. A short tap keeps the wheel open; press again to choose.
+In the game's **Settings → Controls → Open Control Bindings Menu**, bind a key or button to the **AWACS menu** line. Hold it, point with the mouse or stick at an entry and let go. A short tap keeps the wheel open; press again to choose.
 
 | Ring | Entries |
 |---|---|
@@ -153,7 +153,9 @@ In the game's **Settings → Controls**, click the **AWACS menu** line under **O
 | Calls | picture, threat and merged, tripwire, SAM, check-in, tower, ground picture |
 | Scope | zoom in and out, centre on me, bullseye, picture text |
 
-The last picture call also stands as text at the top right while the voice is on. Settings in the wheel need the scope page open and connected. The first start of the voice may need one click on the page. The button and the text can also be set in the mod's config file under `[Menu]`.
+The last picture call also stands as text at the top right while the voice is on. Settings in the wheel need the scope page open and connected. The first start of the voice may need one click on the page. The text can be turned off in the wheel.
+
+The game saves the binding with your other ones. If you choose **Replace** for a key that is already taken, the game's own binding is removed and stays removed without the mod. **Restore defaults** clears the AWACS menu binding, and a game update could too; bind it again then.
 
 ### How it behaves
 

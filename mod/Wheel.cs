@@ -6,8 +6,6 @@ using HarmonyLib;
 using Newtonsoft.Json.Linq;
 using Rewired;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.UI;
 
 namespace NuclearOptionAwacs;
 
@@ -34,8 +32,6 @@ internal sealed class Wheel
     public static bool IsOpen { get; private set; }
 
     private readonly Action<string> send;
-    private readonly ConfigEntry<string> control;
-    private readonly ConfigEntry<KeyCode> key;
     private readonly ConfigEntry<bool> panel;
     private readonly Grip grip = new Grip();
     private JObject state = new JObject();
@@ -43,18 +39,12 @@ internal sealed class Wheel
     private string page = "main";
     private Vector2 pointer;
     private int chosen = -1;
-    private bool capturing;
-    private ControlsMenu controls;
-    private float look;
     private readonly Face face = new Face();
-    private Button row;
     private GUIStyle words;
 
     public Wheel(ConfigFile config, Action<string> send)
     {
         this.send = send;
-        control = config.Bind("Menu", "Control", "", "The button that opens the AWACS wheel. Set it in the game's Controls settings.");
-        key = config.Bind("Menu", "Key", KeyCode.None, "A keyboard key that opens the wheel too, should the button in the settings not do.");
         panel = config.Bind("Menu", "PictureText", true, "The last picture call as text, top right.");
     }
 
@@ -89,21 +79,14 @@ internal sealed class Wheel
     /// <summary>Every frame. flying: in a mission, so there is something to ask and set.</summary>
     public void Update(bool flying)
     {
-        if (Time.unscaledTime >= look)
+        if (!flying || Away || NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField || (!grip.Open && RadialMenuMain.IsInUse()))
         {
-            look = Time.unscaledTime + 0.5f;
-            controls = UnityEngine.Object.FindAnyObjectByType<ControlsMenu>();
-        }
-        if (controls != null) Row();
-        if (capturing) { Capture(); return; }
-        if (!flying || controls != null || Away || NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField || (!grip.Open && RadialMenuMain.IsInUse()))
-        {
-            grip.Close(Held());
+            grip.Close(Binding.Held);
             IsOpen = false;
             face.Hide();
             return;
         }
-        var act = grip.Update(Held(), Time.unscaledTime);
+        var act = grip.Update(Binding.Held, Time.unscaledTime);
         if (act == Grip.Act.Open)
         {
             page = "main";
@@ -136,40 +119,9 @@ internal sealed class Wheel
         else if (!string.IsNullOrEmpty((string)state["problem"])) centre += "\n" + (string)state["problem"];
         if (!face.Show(shown, chosen, centre))
         {
-            grip.Close(Held());
+            grip.Close(Binding.Held);
             IsOpen = false;
         }
-    }
-
-    /// <summary>A line of its own under the game's button for the control bindings.</summary>
-    private void Row()
-    {
-        if (row == null)
-        {
-            var panelOf = controls.transform.Find("Scroll View/Viewport/Content/BindingsPanel");
-            var like = panelOf == null ? null : panelOf.Find("Edit Control Bindings");
-            if (like == null) return;
-            row = UnityEngine.Object.Instantiate(like.gameObject, panelOf).GetComponent<Button>();
-            row.name = "AwacsMenuControl";
-            // Its own click: the copy would open the game's bindings otherwise.
-            row.onClick = new Button.ButtonClickedEvent();
-            row.onClick.AddListener(() =>
-            {
-                capturing = true;
-                // So that the key being bound does not press this button again.
-                EventSystem.current?.SetSelectedGameObject(null);
-            });
-            var height = panelOf.GetComponent<LayoutElement>();
-            if (height != null)
-            {
-                // Before the first layout the panel may not have its height yet; the game's is 120.
-                var more = Mathf.Max(height.preferredHeight, ((RectTransform)panelOf).rect.height, 120) + 50;
-                (height.minHeight, height.preferredHeight) = (more, more);
-            }
-        }
-        var bound = control.Value.Split('|');
-        var text = row.GetComponentInChildren<Text>(true);
-        if (text != null) text.text = capturing ? "Press a key or button (Esc cancels)" : "AWACS menu: " + (bound.Length > 4 ? bound[4] : "not set");
     }
 
     private void Aim()
@@ -187,31 +139,6 @@ internal sealed class Wheel
         // The stick the game's own radial menu uses.
         var stick = new Vector2(player.GetAxis("Radial Menu Horizontal"), -player.GetAxis("Radial Menu Vertical"));
         if (stick.sqrMagnitude > 0.4f) pointer = stick.normalized;
-    }
-
-    private bool Held()
-    {
-        if (key.Value != KeyCode.None && Input.GetKey(key.Value)) return true;
-        if (!ReInput.isReady) return false;
-        var bound = control.Value.Split('|');
-        if (bound.Length < 4 || !int.TryParse(bound[0], out var type) || !int.TryParse(bound[2], out var element) || !int.TryParse(bound[3], out var pole)) return false;
-        // The very device if it is there, else any of its kind with that element: ids of devices change between starts.
-        var found = ReInput.controllers.Controllers.Where(c => (int)c.type == type).ToList();
-        var same = found.Where(c => c.deviceInstanceGuid.ToString() == bound[1]).ToList();
-        foreach (var device in same.Count > 0 ? same : found)
-            if (pole == 0 ? device.GetButtonById(element) : device is ControllerWithAxes axes && axes.GetAxisById(element) * pole > 0.5f) return true;
-        return false;
-    }
-
-    private void Capture()
-    {
-        if (controls == null || Input.GetKeyDown(KeyCode.Escape)) { capturing = false; return; }
-        var found = ReInput.controllers.polling.PollAllControllersForFirstElementDown();
-        // Not the left mouse button, whose click started this, and moving the mouse is not a button.
-        if (!found.success || (found.controllerType == ControllerType.Mouse && (found.elementType == ControllerElementType.Axis || found.elementIndex == 0))) return;
-        var pole = found.elementType == ControllerElementType.Axis ? (found.axisPole == Pole.Positive ? 1 : -1) : 0;
-        control.Value = $"{(int)found.controllerType}|{found.controller.deviceInstanceGuid}|{found.elementIdentifierId}|{pole}|{found.elementIdentifierName}";
-        capturing = false;
     }
 
     private void Command(string set, JToken value, JArray kinds = null)
@@ -303,7 +230,7 @@ internal sealed class Wheel
     /// <summary>The last picture call, top right.</summary>
     public void Draw()
     {
-        if (controls != null || Away) return;
+        if (Away) return;
         if (words == null)
         {
             words = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft, fontSize = 18, wordWrap = true, richText = false };

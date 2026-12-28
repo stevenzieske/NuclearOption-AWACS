@@ -45,6 +45,9 @@ public class Plugin : BaseUnityPlugin
         wheel = new Wheel(Config, what => server?.Publish("ask", what));
         try { Wheel.Patch(new HarmonyLib.Harmony(Info.Metadata.GUID)); }
         catch (Exception e) { Logger.LogError("the wheel cannot hold the view still: " + e.Message); }
+        // Its own try: the bindings line does not depend on the rest.
+        try { Binding.Patch(new HarmonyLib.Harmony(Info.Metadata.GUID), Logger.LogError); }
+        catch (Exception e) { Logger.LogError("no AWACS menu line in the bindings: " + e.Message); }
         try
         {
             server = new Server(Token());
