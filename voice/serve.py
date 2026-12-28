@@ -27,10 +27,22 @@ def play(sound):
     print(f"goodbye played, ffplay ended with {done.returncode}", flush=True)
 
 
-def share(on, token):
+def bullseyes(eyes):
+    """The bullseye of each map as the scope sends it, rebuilt from what was checked: it goes on to other devices."""
+    if eyes is None:
+        return None
+    if not isinstance(eyes, dict) or len(eyes) > 50 or any(len(name) > 100 for name in eyes):
+        raise ValueError("not bullseyes")
+    out = {name: {"x": float(at["x"]), "z": float(at["z"])} for name, at in eyes.items()}
+    if not all(math.isfinite(v) for at in out.values() for v in at.values()):
+        raise ValueError("not a position")
+    return out
+
+
+def share(on, token, eyes):
     from share import switch  # which imports from this module
 
-    return switch(on, token)
+    return switch(on, token, eyes)
 
 
 def handler(token, speak, port, play=play, share=share):
@@ -68,11 +80,11 @@ def handler(token, speak, port, play=play, share=share):
                 if "share" in ask:
                     if ask["share"] not in (True, False, None):
                         return self.answer(400)
-                    return self.answer(200, json.dumps(share(ask["share"], token)).encode(), "application/json")
+                    return self.answer(200, json.dumps(share(ask["share"], token, bullseyes(ask.get("eyes")))).encode(), "application/json")
                 if "watch" in ask:
                     return self.watch(str(ask["watch"]), base64.b64decode(str(ask["sound"]), validate=True))
                 text, voice, kind = str(ask["text"]), str(ask["voice"]), str(ask["kind"])
-            except (ValueError, KeyError, TypeError, RecursionError):
+            except (ValueError, KeyError, TypeError, OverflowError, RecursionError):
                 return self.answer(400)
             if voice not in VOICES or not 0 < len(text) <= 600:
                 return self.answer(400)
@@ -157,7 +169,7 @@ def check():
 
     played, heard = [], threading.Event()
     asked = []
-    server = serve("secret", speak, 0, lambda sound: (played.append(sound), heard.set()), lambda on, token: (asked.append((on, token)), {"url": "u"})[1])
+    server = serve("secret", speak, 0, lambda sound: (played.append(sound), heard.set()), lambda on, token, eyes: (asked.append((on, token, eyes)), {"url": "u"})[1])
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}/"
 
@@ -178,7 +190,11 @@ def check():
     assert post(body=[1])[0] == 400
     assert post(body={"share": True}) == (200, b'{"url": "u"}') and post(body={"share": None})[0] == 200
     assert post(path="wrong", body={"share": True})[0] == 403 and post(body={"share": "yes"})[0] == 400
-    assert asked == [(True, "secret"), (None, "secret")]
+    assert asked == [(True, "secret", None), (None, "secret", None)]
+    assert post(body={"share": None, "eyes": {"Map": {"x": 1, "z": -2.5, "more": 1}}})[0] == 200 and asked[-1][2] == {"Map": {"x": 1.0, "z": -2.5}}
+    for bad in ([1], {"m": 1}, {"m": {"x": 1}}, {"m": {"x": "a", "z": 0}}, {"m": {"x": float("nan"), "z": 0}}, {"m": {"x": 10**400, "z": 0}}, {"m" * 101: {"x": 0, "z": 0}}):
+        assert post(body={"share": None, "eyes": bad})[0] == 400, bad
+    assert len(asked) == 3
     # Nesting too deep to read is a bad request, not a crash.
     assert post(body=b"[" * 100_000)[0] == 400
     def watch(page):

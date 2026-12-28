@@ -1,15 +1,16 @@
 // "Share with phones": the voice service serves the scope to the home network, and the QR code saves typing.
 import { useEffect, useState } from 'preact/hooks';
+import type { Point } from './scope.ts';
 
 const PORT = 42681;
 type Shared = { url?: string; qr?: string; error?: string };
 
-export function Share({ token }: { token: string }) {
+export function Share({ token, eyes }: { token: string; eyes: Record<string, Point> }) {
   const [shared, setShared] = useState<Shared>({});
   // null only asks: the service keeps sharing over a reload of this page, and ends it with the game.
   const ask = async (share: boolean | null) => {
     try {
-      const reply = await fetch(`http://127.0.0.1:${PORT}/${token}`, { method: 'POST', body: JSON.stringify({ share }) });
+      const reply = await fetch(`http://127.0.0.1:${PORT}/${token}`, { method: 'POST', body: JSON.stringify({ share, eyes }) });
       if (!reply.ok) throw new Error(String(reply.status));
       setShared((await reply.json()) as Shared);
       // Switched on to be scanned: show the code straight away.
@@ -19,9 +20,10 @@ export function Share({ token }: { token: string }) {
       if (share) document.getElementById('share-code')?.showPopover();
     }
   };
+  // Also tells the service where the bullseye is, for the phones, each time it is set.
   useEffect(() => {
     if (token) void ask(null);
-  }, [token]);
+  }, [token, eyes]);
 
   return (
     <>

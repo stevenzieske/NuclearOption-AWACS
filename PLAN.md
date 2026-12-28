@@ -137,7 +137,7 @@ Built 2026-12-27, not yet tried in flight. Your line in your voice, then the con
 
 ## Phone and tablet
 
-Planned 2026-12-28, steps 1 to 3 built. The scope opens in the browser of a phone or tablet in the same home network: scan a QR code, nothing to install. View only.
+Planned 2026-12-28, steps 1 to 4 built. The scope opens in the browser of a phone or tablet in the same home network: scan a QR code, nothing to install. View only.
 
 ### Design
 
@@ -160,7 +160,7 @@ It puts a server on the home network, so it gets `security-review` and a securit
 
 ### Steps
 
-Each ends with something you can try. Steps 1 to 3 are built (2026-12-28).
+Each ends with something you can try. Steps 1 to 4 are built (2026-12-28).
 
 1. **Serve and relay.** `share.py`, and the page takes its stream from where it was served when it did not come from disk. Try: open the address on a tablet and watch a recording or a flight. Tests: the server answers only the right token, host and path (`--check`, with a stand-in for the mod).
 2. **Switch and QR code** on the PC scope. The QR code is drawn by the service (`segno`, a small pure Python package: a QR encoder is not worth writing). Try: scan and connect.

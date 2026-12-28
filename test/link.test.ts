@@ -62,3 +62,18 @@ test('a viewer listens to whoever served it', (t) => {
   connect('t', () => {}, () => {})();
   assert.deepEqual(asked, ['/events/a%20b', 'http://127.0.0.1:42680/t']);
 });
+
+test('the bullseye from the share service is handed on', (t) => {
+  const heard = new Map<string, (message: { data: string }) => void>();
+  (globalThis as { EventSource?: unknown }).EventSource = class {
+    addEventListener(name: string, on: (message: { data: string }) => void) {
+      heard.set(name, on);
+    }
+    close() {}
+  };
+  t.after(() => delete (globalThis as { EventSource?: unknown }).EventSource);
+  const got: unknown[] = [];
+  connect('t', () => {}, () => {}, '/events/', (eyes) => got.push(eyes))();
+  heard.get('bullseye')!({ data: '{"M":{"x":1,"z":2}}' });
+  assert.deepEqual(got, [{ M: { x: 1, z: 2 } }]);
+});

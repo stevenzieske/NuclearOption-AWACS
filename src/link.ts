@@ -1,4 +1,4 @@
-import type { MapPicture, Snapshot } from './scope.ts';
+import type { MapPicture, Point, Snapshot } from './scope.ts';
 
 export type Event = { at: number; e: 'map'; d: MapPicture | null } | { at: number; e: 'state'; d: Snapshot | null };
 
@@ -20,13 +20,15 @@ export function parseRecording(text: string): Event[] {
 
 /** Listens to the mod, or on a phone to the share service that passes its stream on; `open` says whether the
  * connection stands. Returns a function that closes it. */
-export function connect(token: string, on: (event: Event) => void, open: (up: boolean) => void, base = `http://127.0.0.1:${PORT}/`): () => void {
+export function connect(token: string, on: (event: Event) => void, open: (up: boolean) => void, base = `http://127.0.0.1:${PORT}/`, bullseye?: (eyes: Record<string, Point>) => void): () => void {
   let source: EventSource;
   let again: ReturnType<typeof setTimeout>;
   const start = () => {
     source = new EventSource(base + encodeURIComponent(token));
     for (const e of ['map', 'state'] as const)
       source.addEventListener(e, (message) => on({ at: Date.now(), e, d: JSON.parse((message as MessageEvent<string>).data) }));
+    // Only the share service says this: the bullseye of each map, as set on the computer.
+    if (bullseye) source.addEventListener('bullseye', (message) => bullseye(JSON.parse((message as MessageEvent<string>).data)));
     source.onopen = () => open(true);
     source.onerror = () => {
       open(false);

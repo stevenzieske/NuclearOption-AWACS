@@ -37,7 +37,10 @@ function App() {
   // Off: positions come from your own aircraft, and from the bullseye only while you have none. The call engine is to read this too.
   const [bulls, setBulls] = useStored('awacs.bulls', true);
   const [show, setShow] = useStored<Show>('awacs.show', { blocks: true, groups: true, rings: true, neutral: false, ground: false, buildings: false });
-  const [eyes, setEyes] = useStored<Record<string, Point>>('awacs.bullseye', {});
+  const [own, setEyes] = useStored<Record<string, Point>>('awacs.bullseye', {});
+  // A viewer takes the bullseye from the computer, so that its ranges are those the voice says.
+  const [told, setTold] = useState<Record<string, Point>>({});
+  const eyes = SHARED ? told : own;
   const [view, setView] = useState<View>({ x: 0, z: 0, range: 20, follow: true });
   const [picture, setPicture] = useState<Picture>(newPicture);
   const [map, setMap] = useState<MapPicture | null>(null);
@@ -112,6 +115,7 @@ function App() {
       },
       setUp,
       SHARED ? '/events/' : undefined,
+      SHARED ? setTold : undefined,
     );
   }, [token, attempt]);
 
@@ -343,10 +347,12 @@ function App() {
               <span class="field-label">Map brightness</span>
               <input type="range" min="0" max="1" step="0.05" value={brightness} onInput={(e) => setBrightness(Number(e.currentTarget.value))} />
             </label>
-            <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting && !!eye} disabled={!eye} onClick={() => (setSetting(!setting), setTab('scope'))}>
-              {setting && eye ? 'Click the scope' : 'Set bullseye'}
-            </button>
-            {!SHARED && <Share token={token} />}
+            {!SHARED && (
+              <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting && !!eye} disabled={!eye} onClick={() => (setSetting(!setting), setTab('scope'))}>
+                {setting && eye ? 'Click the scope' : 'Set bullseye'}
+              </button>
+            )}
+            {!SHARED && <Share token={token} eyes={own} />}
           </section>
         </aside>
       </div>

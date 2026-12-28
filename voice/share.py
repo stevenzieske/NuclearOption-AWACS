@@ -6,7 +6,7 @@ python3 share.py --check     needs nothing: tries the server against a stand-in 
 
 The mod is not touched: it stays on 127.0.0.1, and this is one of its readers. PLAN.md, "Phone and tablet".
 """
-import collections, hmac, ipaddress, queue, secrets, socket, sys, tempfile, threading, time, urllib.error, urllib.request
+import collections, hmac, ipaddress, json, queue, secrets, socket, sys, tempfile, threading, time, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -28,6 +28,7 @@ class Relay:
         self.lock = threading.Lock()
         self.kept, self.viewers, self.up = {}, set(), False
         self.mod, self.stopped = None, threading.Event()
+        self.own = b""  # what the scope on the computer says, which the mod does not know: the bullseye
 
     def stop(self):
         self.stopped.set()
@@ -72,18 +73,26 @@ class Relay:
         name = frame.split(b"\n", 1)[0] if frame.startswith(b"event: ") else b""
         with self.lock:
             self.kept[name] = frame
-            for viewer in list(self.viewers):
-                try:
-                    viewer.put_nowait(frame)
-                except queue.Full:  # too slow to keep up: dropped, its page connects again
-                    self.viewers.discard(viewer)
+            self.send(frame)
+
+    def tell(self, frame):
+        with self.lock:
+            self.own = frame
+            self.send(frame)
+
+    def send(self, frame):
+        for viewer in list(self.viewers):
+            try:
+                viewer.put_nowait(frame)
+            except queue.Full:  # too slow to keep up: dropped, its page connects again
+                self.viewers.discard(viewer)
 
     def join(self):
         with self.lock:
             if not self.up or len(self.viewers) >= VIEWERS:
                 return None
             viewer = queue.Queue(50)
-            for frame in self.kept.values():
+            for frame in filter(None, (self.own, *self.kept.values())):
                 viewer.put(frame)
             self.viewers.add(viewer)
             return viewer
@@ -243,13 +252,17 @@ def qr(url):
     return segno.make(url).svg_data_uri(scale=6, border=4, light="#fff")
 
 
-shared, switching = None, threading.Lock()
+shared, switching, told = None, threading.Lock(), b""
 
 
-def switch(on, token, home=None, port=PORT, mod_port=MOD_PORT, page=PAGE):
+def switch(on, token, eyes=None, home=None, port=PORT, mod_port=MOD_PORT, page=PAGE):
     """Sharing on or off; None only asks. {} when off, the address and its code when on, or why it cannot."""
-    global shared
+    global shared, told
     with switching:
+        if eyes is not None:
+            told = b"event: bullseye\ndata: " + json.dumps(eyes).encode() + b"\n\n"
+            if shared:
+                shared[1].tell(told)
         if on is False and shared:
             server, relay, _ = shared
             relay.stop()
@@ -274,6 +287,7 @@ def switch(on, token, home=None, port=PORT, mod_port=MOD_PORT, page=PAGE):
             except Exception as error:
                 server.server_close()
                 return {"error": f"No QR code: {type(error).__name__}."}
+            relay.own = told
             for run in (relay.run, server.serve_forever):
                 threading.Thread(target=run, daemon=True).start()
             shared = server, relay, answer
@@ -379,6 +393,15 @@ def check():
             switch(False, "modtoken")
             time.sleep(0.3)
             assert live.open["127.0.0.1"] == 0, "off left a viewer connected"
+        # The bullseye of the scope on the PC reaches a viewer that is there, and one that comes later.
+        switch(True, "modtoken", {"M": {"x": 1.0, "z": 2.0}}, home="127.0.0.1", port=0, mod_port=mod.getsockname()[1], page=page)
+        told = shared[1]
+        told.up = True
+        viewer = told.join()
+        assert viewer.get(timeout=1) == b'event: bullseye\ndata: {"M": {"x": 1.0, "z": 2.0}}\n\n'
+        switch(None, "modtoken", {})
+        assert viewer.get(timeout=1) == b"event: bullseye\ndata: {}\n\n"
+        switch(False, "modtoken")
         send.put(None)  # the game ends: the viewers are let go, and told there is no game
         assert viewers[2].read().endswith(b"data: 2\n\n")
         assert get("/events/pair").status == 503
