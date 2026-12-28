@@ -25,7 +25,7 @@ export function Share({ token }: { token: string }) {
 
   return (
     <>
-      <div class="row share">
+      <div class="share">
         <label class="checkbox">
           <input type="checkbox" checked={!!shared.url} disabled={!token} onChange={(e) => void ask(e.currentTarget.checked)} /> Share with phones
         </label>

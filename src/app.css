@@ -74,7 +74,7 @@ aside form .input { flex: 1; }
 }
 
 /* Sharing: the switch and its code; the code stays dark on light in either theme, or phones cannot read it. */
-.share { flex-wrap: nowrap; justify-content: space-between; }
+.share { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .share .btn { flex: none; }
 .qr { display: block; width: min(100%, 260px); margin: 0 auto; background: #fff; }
 .share-url { font-family: var(--font-mono, monospace); font-size: 12px; overflow-wrap: anywhere; }
