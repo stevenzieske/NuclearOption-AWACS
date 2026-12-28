@@ -72,26 +72,42 @@ aside form .input { flex: 1; }
 .qr { display: block; width: min(100%, 260px); margin: 0 auto; background: #fff; }
 .share-url { font-family: var(--font-mono, monospace); font-size: 12px; overflow-wrap: anywhere; }
 
-/* A phone, upright or on its side: the scope takes the screen, and the panels open in its place.
-   The scope stays laid out underneath, so it keeps its size. */
-.panels-toggle, .peek { display: none; }
+/* A phone, upright or on its side: the range on top, the scope in the middle, tabs at the bottom for the panels.
+   The scope stays laid out under an open panel, so it keeps its size. */
+.tabs, .centre-float, .peek { display: none; }
 @media (max-width: 700px), (max-height: 500px) {
-  .topbar { flex-wrap: wrap; height: auto; gap: var(--space-2); padding: var(--space-2); overflow: visible; }
-  .topbar .brand, .topbar .spacer, .topbar .record, .topbar .file, .topbar .play, .topbar .record ~ .btn:not(.panels-toggle, .theme-toggle) { display: none; }
-  .topbar .segmented .btn { min-width: 2.9em; }
-  .panels-toggle { display: inline-flex; margin-left: auto; }
-  .topbar .theme-toggle { margin-left: 0; }
-  .statusbar { gap: var(--space-2); justify-content: space-between; }
-  .statusbar span:nth-child(n) { width: auto; }
-  .statusbar span:nth-child(3) { display: none; }
+  .topbar { flex-wrap: nowrap; height: auto; gap: var(--space-2); padding: var(--space-2); overflow: visible; }
+  .topbar .brand, .topbar .spacer, .topbar .centre, .topbar .record, .topbar .file, .topbar .play, .topbar .record ~ .btn:not(.theme-toggle), .topbar .field-hint { display: none; }
+  .topbar .segmented { flex: 1; }
+  .topbar .segmented .btn { flex: 1; min-width: 0; padding-inline: 0; font-size: 15px; }
   .body { position: relative; flex-direction: column; }
   main { position: absolute; inset: 0; }
   aside { display: none; }
-  .body.panels { overflow: auto; background: var(--surface); }
-  .body.panels main { visibility: hidden; }
-  .body.panels aside { display: flex; position: relative; width: 100%; overflow: visible; border: 0; gap: var(--space-3); padding: var(--space-3); }
-  .body.panels .right { order: -1; }
+  .body:not(.show-scope) { overflow: auto; background: var(--surface); }
+  .body:not(.show-scope) main { visibility: hidden; }
+  .body.show-tracks .left, .body.show-display .right { display: flex; position: relative; width: 100%; overflow: visible; border: 0; gap: var(--space-3); padding: var(--space-3); }
   .hooked { display: none; }
   .list, .list ul { flex: none; flex-wrap: nowrap; }
+  /* Rows and controls a finger can hit. */
+  .list li { min-height: 48px; align-items: center; font-size: 15px; }
+  .list .link { align-self: stretch; flex: 1; text-align: left; }
+  .checks { column-gap: var(--space-3); row-gap: 0; }
+  .checks .checkbox { min-height: 44px; font-size: 15px; }
+  .checks input { width: 22px; height: 22px; flex: none; }
+  .right .segmented .btn { flex: 1; min-width: 0; }
+  .right input[type='range'] { width: 100%; height: 44px; margin: 0; }
+  .tabs { display: flex; flex: none; border-width: 1px 0 0; border-radius: 0; }
+  .tabs .segment { min-height: 52px; font-size: 15px; }
+  .statusbar { gap: var(--space-2); justify-content: space-between; height: auto; padding-block: 3px; font-size: 12px; }
+  .statusbar span:nth-child(n) { width: auto; }
+  .statusbar span:nth-child(3) { display: none; }
+  .centre-float { display: inline-flex; position: absolute; top: var(--space-2); right: var(--space-2); }
+  .notes { right: 60px; }
   .peek { display: flex; position: absolute; left: var(--space-2); bottom: var(--space-2); width: min(20rem, calc(100% - 2 * var(--space-2))); max-height: 60%; overflow: auto; box-sizing: border-box; }
+}
+/* On its side there is little height to spare. */
+@media (max-height: 500px) {
+  .topbar { padding-block: var(--space-1); }
+  .tabs .segment { min-height: 44px; }
+  .peek { max-height: calc(100% - 2 * var(--space-2)); }
 }

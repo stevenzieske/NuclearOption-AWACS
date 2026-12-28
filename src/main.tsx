@@ -13,6 +13,8 @@ import { Voice } from './voice.tsx';
 // The share service marks the page it serves: a viewer on a phone or tablet, with the pairing token after the #.
 const SHARED = !!document.querySelector('meta[name="awacs-share"]');
 const RANGES = [5, 10, 20, 40, 80];
+type Tab = 'scope' | 'tracks' | 'display';
+const TABS: [Tab, string][] = [['scope', 'Scope'], ['tracks', 'Tracks'], ['display', 'Display']];
 const VECTORS = [0, 15, 30, 60];
 const SHOW: [keyof Show, string][] = [
   ['blocks', 'Data blocks'],
@@ -26,8 +28,8 @@ const SHOW: [keyof Show, string][] = [
 function App() {
   const [theme, setTheme] = useStored('awacs.theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   const [stored, setToken] = useStored('awacs.token', '');
-  // Small screens only: the panel columns in place of the scope.
-  const [panels, setPanels] = useState(false);
+  // Small screens only: which panel column is in place of the scope.
+  const [tab, setTab] = useState<Tab>('scope');
   const token = SHARED ? location.hash.slice(1) : stored;
   const [metric, setMetric] = useStored('awacs.metric', false);
   const [brightness, setBrightness] = useStored('awacs.brightness', 0.45);
@@ -185,7 +187,7 @@ function App() {
           ))}
           <span class="field-hint">{metric ? 'km' : 'nm'}</span>
         </div>
-        <button class="btn btn-sm btn-outline" disabled={view.follow || !me} onClick={() => setView({ ...view, follow: true })}>
+        <button class="btn btn-sm btn-outline centre" disabled={view.follow || !me} onClick={() => setView({ ...view, follow: true })}>
           Centre on me
         </button>
         <span class="spacer" />
@@ -211,9 +213,6 @@ function App() {
         <button class="btn btn-sm btn-outline" disabled={!replay} onClick={live}>
           Back to live
         </button>
-        <button class="btn btn-sm btn-outline panels-toggle" aria-expanded={panels} onClick={() => setPanels(!panels)}>
-          {panels ? 'Scope' : 'Panels'}
-        </button>
         <button class="btn btn-sm btn-ghost btn-icon theme-toggle" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             {theme === 'dark' ? (
@@ -224,7 +223,7 @@ function App() {
           </svg>
         </button>
       </header>
-      <div class={panels ? 'body panels' : 'body'}>
+      <div class={`body show-${tab}`}>
         <aside class="left">
           <section class="card hooked">
             <h2 class="panel-title">Hooked track</h2>
@@ -237,7 +236,7 @@ function App() {
             <ul class="stock">
               {listed.map(({ t, at }) => (
                 <li key={t.id} class={t.lost ? 'lost' : ''}>
-                  <button class="link" aria-current={t.id === hooked} onClick={() => (setHooked(t.id), setPanels(false))}>
+                  <button class="link" aria-current={t.id === hooked} onClick={() => (setHooked(t.id), setTab('scope'))}>
                     <span class={`dot ${t.side}`} /> {t.id} {t.name}
                   </button>
                   <strong class="num">
@@ -267,6 +266,12 @@ function App() {
               setSetting(false);
             }}
           />
+          {/* The top bar's button, over the map where a thumb reaches it. */}
+          <button class="btn btn-outline btn-icon centre-float" aria-label="Centre on me" disabled={view.follow || !me} onClick={() => setView({ ...view, follow: true })}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM12 2v5M12 17v5M2 12h5M17 12h5" />
+            </svg>
+          </button>
           {/* A small screen has no column for the hooked track: it goes over the scope, until you tap beside it. */}
           {track && (
             <section class="card peek">
@@ -338,13 +343,20 @@ function App() {
               <span class="field-label">Map brightness</span>
               <input type="range" min="0" max="1" step="0.05" value={brightness} onInput={(e) => setBrightness(Number(e.currentTarget.value))} />
             </label>
-            <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting && !!eye} disabled={!eye} onClick={() => (setSetting(!setting), setPanels(false))}>
+            <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting && !!eye} disabled={!eye} onClick={() => (setSetting(!setting), setTab('scope'))}>
               {setting && eye ? 'Click the scope' : 'Set bullseye'}
             </button>
             {!SHARED && <Share token={token} />}
           </section>
         </aside>
       </div>
+      <nav class="segments segments-block tabs" aria-label="View">
+        {TABS.map(([key, label]) => (
+          <button class="segment" aria-pressed={tab === key} onClick={() => setTab(key)}>
+            {label}
+          </button>
+        ))}
+      </nav>
       <footer class="statusbar">
         <span>{connection}</span>
         <span class="num">
