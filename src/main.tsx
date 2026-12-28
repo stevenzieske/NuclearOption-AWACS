@@ -63,6 +63,13 @@ function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+  // A viewer that scans again gets a new token after the #, which alone does not load the page anew.
+  useEffect(() => {
+    if (!SHARED) return;
+    const again = () => location.reload();
+    addEventListener('hashchange', again);
+    return () => removeEventListener('hashchange', again);
+  }, []);
   // While the game is there or a recording runs, closing the tab asks first. Firefox only asks on a page that was clicked.
   useEffect(() => {
     if (!up && !recording) return;

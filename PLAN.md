@@ -137,7 +137,7 @@ Built 2026-12-27, not yet tried in flight. Your line in your voice, then the con
 
 ## Phone and tablet
 
-Planned 2026-12-28, not built. The scope opens in the browser of a phone or tablet in the same home network: scan a QR code, nothing to install. View only.
+Planned 2026-12-28, step 1 built. The scope opens in the browser of a phone or tablet in the same home network: scan a QR code, nothing to install. View only.
 
 ### Design
 

@@ -5,7 +5,7 @@ python3 share.py --check     needs nothing: tries the server against a stand-in 
 
 The mod is not touched: it stays on 127.0.0.1, and this is one of its readers. PLAN.md, "Phone and tablet".
 """
-import hmac, ipaddress, queue, secrets, socket, sys, tempfile, threading, time, urllib.error, urllib.request
+import collections, hmac, ipaddress, queue, secrets, socket, sys, tempfile, threading, time, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -16,6 +16,7 @@ MOD_PORT = 42680
 PAGE = Path(__file__).parent.parent / "dist/index.html"
 VIEWERS = 4
 CONNECTIONS = 16
+PER_ADDRESS = 6  # a page and its stream need two
 
 
 class Relay:
@@ -80,9 +81,29 @@ def near(address):
     return ipaddress.ip_address(address).is_private
 
 
-def handler(pair, relay, page):
+def handler(pair, relay, page, deadline=10):
     class Handler(BaseHTTPRequestHandler):
         timeout = 10
+        server_version, sys_version = "awacs", ""
+
+        def setup(self):
+            super().setup()
+            # The timeout above is per read: the request as a whole gets a deadline too.
+            self.late = threading.Timer(deadline, self.cut)
+            self.late.start()
+            # A phone that left the network takes its place with it after 15 s, not minutes. Not on Windows.
+            if hasattr(socket, "TCP_USER_TIMEOUT"):
+                self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT, 15000)
+
+        def cut(self):
+            try:
+                self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+        def finish(self):
+            self.late.cancel()
+            super().finish()
 
         def head(self, status, kind="text/plain", length=None):
             self.send_response(status)
@@ -94,9 +115,10 @@ def handler(pair, relay, page):
             self.end_headers()
 
         def do_GET(self):
+            self.late.cancel()
             # The Host must be the address that was reached: a web page using a name of its own (DNS rebinding) fails.
             here = "%s:%d" % self.connection.getsockname()[:2]
-            if not near(self.client_address[0]) or self.headers.get("Host") != here:
+            if self.headers.get("Host") != here:
                 return self.head(403, length=0)
             # Two things and no more: nothing else in dist, token.js above all, can be asked for.
             if self.path == "/":
@@ -122,7 +144,9 @@ def handler(pair, relay, page):
                         if quiet < 5:
                             continue
                         frame, quiet = b": still here\n\n", 0  # finds a page that left
-                    self.wfile.write(frame)
+                    # In slices, so that the timeout is on progress: the map is large and Wi-Fi may be slow.
+                    for start in range(0, len(frame), 65536):
+                        self.wfile.write(frame[start : start + 65536])
             except OSError:
                 pass
             finally:
@@ -136,34 +160,55 @@ def handler(pair, relay, page):
 
 
 class Server(ThreadingHTTPServer):
-    """As ThreadingHTTPServer, with a limit on how many are talked to at once."""
+    """As ThreadingHTTPServer, for private addresses only, with a limit on how many are talked to at once."""
 
     daemon_threads = True
 
     def __init__(self, address, handler):
         self.free = threading.BoundedSemaphore(CONNECTIONS)
+        self.open, self.lock = collections.Counter(), threading.Lock()
         super().__init__(address, handler)
 
+    def verify_request(self, request, client):
+        return near(client[0])
+
     def process_request(self, request, client):
-        if not self.free.acquire(blocking=False):
-            return self.shutdown_request(request)
-        super().process_request(request, client)
+        with self.lock:
+            if self.open[client[0]] >= PER_ADDRESS or not self.free.acquire(blocking=False):
+                return self.shutdown_request(request)
+            self.open[client[0]] += 1
+        try:
+            super().process_request(request, client)
+        except BaseException:
+            self.done(client)
+            raise
 
     def process_request_thread(self, request, client):
         try:
             super().process_request_thread(request, client)
         finally:
-            self.free.release()
+            self.done(client)
+
+    def done(self, client):
+        with self.lock:
+            self.open[client[0]] -= 1
+        self.free.release()
+
+    def handle_error(self, request, client):
+        # A line that breaks is nothing to report; no traceback a stranger can cause at will.
+        if not isinstance(error := sys.exc_info()[1], OSError):
+            print(f"share: {type(error).__name__}", file=sys.stderr)
 
 
 def address():
-    """The address of this computer in the home network; nothing is sent to find it."""
+    """The address of this computer in the home network, or None without a network; nothing is sent to find it."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as line:
         try:
-            line.connect(("10.255.255.255", 1))
+            # An address reserved for examples: it takes the default route, and no VPN's 10.x route.
+            line.connect(("192.0.2.1", 1))
             return line.getsockname()[0]
         except OSError:
-            return "127.0.0.1"
+            return None
 
 
 def check():
@@ -189,7 +234,7 @@ def check():
         page.write_text("<html><head></head></html>")
         (Path(folder) / "token.js").write_text("secret")
         relay = Relay("modtoken", mod.getsockname()[1])
-        server = Server(("127.0.0.1", 0), handler("pair", relay, page))
+        server = Server(("127.0.0.1", 0), handler("pair", relay, page, deadline=0.5))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{server.server_port}"
 
@@ -209,6 +254,26 @@ def check():
         assert [get(path).status for path in ("/token.js", "/../token.js", "/index.html", "/events/wrong", "/events/")] == [404, 404, 404, 403, 403]
         assert get("/", host="evil.example:80").status == 403
         assert near("192.168.1.20") and near("127.0.0.1") and not near("8.8.8.8")
+        assert not server.verify_request(None, ("8.8.8.8", 1))  # refused before it takes a place
+        # One that sends its request drop by drop is cut off, and one address cannot take every place.
+        time.sleep(0.2)  # the requests above are done with
+        slow = [socket.create_connection(("127.0.0.1", server.server_port), timeout=5) for _ in range(PER_ADDRESS)]
+        for line in slow:
+            line.sendall(b"GET / HT")
+        time.sleep(0.2)
+        assert server.open["127.0.0.1"] == PER_ADDRESS
+        with socket.create_connection(("127.0.0.1", server.server_port), timeout=5) as one_more:
+            assert one_more.recv(1) == b""
+        for _ in range(8):
+            time.sleep(0.2)
+            for line in slow:
+                try:
+                    line.send(b"T")
+                except OSError:
+                    pass
+        assert server.open["127.0.0.1"] == 0, "a dribbling request was not cut off"
+        for line in slow:
+            line.close()
         viewers = [get("/events/pair") for _ in range(VIEWERS)]
         assert viewers[0].read(len(frames)) == frames  # a late viewer gets the map and the last state
         assert get("/events/pair").status == 503  # full
@@ -232,8 +297,12 @@ if __name__ == "__main__":
         relay = Relay(TOKEN_FILE.read_text().strip())
         threading.Thread(target=relay.run, daemon=True).start()
         pair = secrets.token_hex(24)
-        server = Server(("0.0.0.0", PORT), handler(pair, relay, PAGE))
-        print(f"open on your phone or tablet:  http://{address()}:{PORT}/#{pair}\nCtrl+C stops sharing", flush=True)
+        home = address()
+        if not home or not near(home):
+            sys.exit("no home network found: nothing to share on")
+        # That address only: not every network this computer is in.
+        server = Server((home, PORT), handler(pair, relay, PAGE))
+        print(f"open on your phone or tablet:  http://{home}:{PORT}/#{pair}\nCtrl+C stops sharing", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
