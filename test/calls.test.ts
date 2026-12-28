@@ -453,3 +453,12 @@ test('a call that waited too long, or about a weapon that is gone, is dropped', 
   assert.match(late('new', 29)!, /new group/);
   assert.equal(late('splash', 21), null);
 });
+
+test('a tower or departure line still waiting when you have landed, or taken off, is left unsaid', () => {
+  const line = (step_: Call['step'], agl: number) => say({ kind: 'tower', ids: [1], step: step_ }, step(newPicture(), here(0, 3000, { agl, hdg: 180 }, agl)), tower);
+  assert.match(line('inbound', 300)!, /cleared to land/);
+  for (const landed of ['rtb', 'inbound'] as const) assert.equal(line(landed, 2), null);
+  assert.match(line('takeoff', 2)!, /cleared for takeoff/);
+  for (const departing of ['taxi', 'takeoff'] as const) assert.equal(line(departing, 300), null);
+  assert.match(line('parked', 2)!, /welcome back/);
+});

@@ -187,6 +187,9 @@ function exchange(call: Call, picture: Picture, setup: Setup): string | null {
     return `${setup.you}, ${setup.us}, copy mayday,${at} search and rescue notified.`;
   }
   if (setup.hold || !me || me.id !== call.ids[0]) return null;
+  // Overtaken while it waited: nothing about landing once you are down, or about departing once you are off.
+  const up = (picture.agl ?? Infinity) > AIRBORNE;
+  if (up ? call.step === 'taxi' || call.step === 'takeoff' : call.step === 'rtb' || call.step === 'inbound') return null;
   /** Your nearest base, told from where you are. */
   const home = () => {
     const [base] = [...(picture.bases ?? [])].sort((a, b) => miles(me, a) - miles(me, b));
