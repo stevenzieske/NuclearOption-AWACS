@@ -356,3 +356,14 @@ test('a tripwire inside the threat range is called as the group crosses it', () 
   assert.match(calls[2].join(' '), /tripwire/);
   assert.deepEqual(calls[3], []);
 });
+
+test('the threat and merged distances are yours to set', () => {
+  const with_ = { ...setup, threat: 30, merge: 8 };
+  const at_ = (time: number, range: number) => snap(time, [foe({ z: range * NM })]);
+  const calls = fly([at_(0, 50), at_(1, 25), at_(2, 7), at_(3, 25), at_(4, 7), at_(5, 11), at_(6, 7)], with_).map((c) => c.join(' '));
+  assert.match(calls[1], /Threat!/);
+  assert.match(calls[2], /Merged!/);
+  // Out past the merge distance by more than 2 nm, it counts anew; still a threat, said already.
+  assert.deepEqual([calls[3], calls[4], calls[5]], ['', 'Viper one one! Merged!', '']);
+  assert.match(calls[6], /Merged!/);
+});

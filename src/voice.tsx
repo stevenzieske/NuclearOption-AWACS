@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { newMemory, say, watch, type Call, type Kind, type Setup } from './calls.ts';
+import { MERGE, newMemory, say, THREAT, watch, type Call, type Kind, type Setup } from './calls.ts';
 import { LEVELS, record, SOUNDS, transmit, type Levels } from './radio.ts';
 import type { Picture } from './scope.ts';
 import { speaker, retry } from './speaker.ts';
@@ -56,13 +56,15 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
   const [ground, setGround] = useStored('awacs.ground', false);
   const [tripwire, setTripwire] = useStored('awacs.tripwire', { on: false, miles: 40 });
   const [bingo, setBingo] = useStored('awacs.bingo', 25);
+  const [threat, setThreat] = useStored('awacs.threat', THREAT);
+  const [merge, setMerge] = useStored('awacs.merge', MERGE);
   const [problem, setProblem] = useState('');
   const [said, setSaid] = useState('');
   const memory = useRef(newMemory());
   const audio = useRef<AudioContext | null>(null);
   const last = useRef<AudioBuffer | null>(null);
   // What the queue reads when a call's turn comes, which may be after this render.
-  const setup: Setup = { you, us, bullseye, off, every, hold, ground, checkin: true, tower: true, bingo: bingo / 100, tripwire: tripwire.on ? tripwire.miles : undefined };
+  const setup: Setup = { you, us, bullseye, off, every, hold, ground, checkin: true, tower: true, bingo: bingo / 100, tripwire: tripwire.on ? tripwire.miles : undefined, threat, merge };
   const now = useRef({ picture, setup, voice, token, levels, urgency });
   now.current = { picture, setup, voice, token, levels, urgency };
 
@@ -247,6 +249,27 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
       />
     </label>
   );
+  // A distance in miles; anything else typed is put back to what it was.
+  const distance = (label: string, value: number, min: number, max: number, unused: boolean, set: (miles: number) => void) => (
+    <label class="field">
+      <span class="field-label">{label}</span>
+      <input
+        class="input"
+        type="number"
+        min={min}
+        max={max}
+        step="1"
+        defaultValue={value}
+        disabled={unused}
+        onChange={(e) => {
+          const typed = e.currentTarget.valueAsNumber;
+          const kept = Number.isFinite(typed) ? Math.min(max, Math.max(min, typed)) : value;
+          e.currentTarget.value = String(kept);
+          set(kept);
+        }}
+      />
+    </label>
+  );
   const check = (label: string, checked: boolean, set: (checked: boolean) => void) => (
     <label class="checkbox">
       <input type="checkbox" checked={checked} onChange={(e) => set(e.currentTarget.checked)} /> {label}
@@ -311,24 +334,11 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
             {minutes('spread', 'Give or take (min)', 0)}
           </div>
 
-          <label class="field">
-            <span class="field-label">Tripwire distance (nm)</span>
-            <input
-              class="input"
-              type="number"
-              min="2"
-              max="200"
-              step="1"
-              defaultValue={tripwire.miles}
-              disabled={!tripwire.on}
-              onChange={(e) => {
-                const value = e.currentTarget.valueAsNumber;
-                const kept = Number.isFinite(value) ? Math.min(200, Math.max(2, value)) : tripwire.miles;
-                e.currentTarget.value = String(kept);
-                setTripwire({ ...tripwire, miles: kept });
-              }}
-            />
-          </label>
+          <div class="interval">
+            {distance('Threat distance (nm)', threat, 2, 200, off.includes('threat'), setThreat)}
+            {distance('Merged distance (nm)', merge, 1, 20, off.includes('merged'), setMerge)}
+          </div>
+          {distance('Tripwire distance (nm)', tripwire.miles, 2, 200, !tripwire.on, (miles) => setTripwire({ ...tripwire, miles }))}
 
           <label class="field">
             <span class="field-label">Bingo fuel (%)</span>

@@ -10,9 +10,10 @@ export type Call = { kind: Kind; ids: number[]; step?: Step };
  * checkin: a radio check when you spawn and the check-in once airborne, before any picture; 'mine' is your side of it.
  * tower: taxi, takeoff and landing at your side's airbases, and the handoffs to and from the controller.
  * bingo: the share of fuel left at which you call bingo.
+ * threat, merge: miles from you at which a hostile group is a threat, or merged with you.
  * tripwire: miles from you; a hostile group crossing that line is called.
  * hold: say nothing yet (bullseye off and not spawned, so there is nothing to measure from). */
-export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number }; hold?: boolean; ground?: boolean; checkin?: boolean; tower?: boolean; bingo?: number; tripwire?: number };
+export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number }; hold?: boolean; ground?: boolean; checkin?: boolean; tower?: boolean; bingo?: number; tripwire?: number; threat?: number; merge?: number };
 /** started: the opening picture was called. pictured: mission time of the last one; roll: -1 to 1, where in the spread the next falls. */
 export type Memory = { mission: number; time: number; started: boolean; pictured: number; roll: number; known: Set<number>; threats: Set<number>; merged: Set<number>; tripped: Set<number>; missiles: Set<number>;
   /** Your weapons in flight and what each goes for; fired waits until the salvo is over; hits counts down to the last chance of a splash. */
@@ -32,9 +33,10 @@ export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2
  * check-in come before anything the controller tells, save a missile. */
 export const rank = (call: Call) => (call.step === 'mayday' ? PRIORITY.mayday : call.step === 'up' || call.step === 'handoff' ? 0.5 : PRIORITY[call.kind]);
 
-const THREAT = 15;
+/** Miles, unless the setup says otherwise. */
+export const THREAT = 15;
 const POPUP = 20;
-const MERGE = 3;
+export const MERGE = 3;
 /** What the warning receiver knows about a missile, and so how to defend. */
 const GUIDANCE: Record<string, string> = { IR: 'Heat seeker', ARH: 'Active radar', SARH: 'Semi active radar', ARAD: 'Anti radar', Optical: 'Optical', Laser: 'Laser guided' };
 /** Metres above the ground that count as airborne. */
@@ -257,9 +259,10 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
   const group = all.find((g) => g.some((t) => call.ids.includes(t.id)));
   if (!group) return null;
   const range = me ? miles(me, group[0]) : Infinity;
-  if (call.kind === 'merged') return range <= MERGE + 1 ? `${setup.you}! Merged!${group.length > 1 ? ` ${capital(number(group.length))} contacts!` : ''}` : null;
+  const { threat = THREAT, merge = MERGE } = setup;
+  if (call.kind === 'merged') return range <= merge + 1 ? `${setup.you}! Merged!${group.length > 1 ? ` ${capital(number(group.length))} contacts!` : ''}` : null;
   // Gone far again while it waited its turn: no threat any more.
-  if (call.kind === 'threat') return me && range <= THREAT + 5 ? `${setup.you}! ${setup.us}! Threat! Group ${where(picture, setup, group[0], true)}!` : null;
+  if (call.kind === 'threat') return me && range <= threat + 5 ? `${setup.you}! ${setup.us}! Threat! Group ${where(picture, setup, group[0], true)}!` : null;
   if (call.kind === 'tripwire') return setup.tripwire && me && range <= setup.tripwire + 5 ? `${open} tripwire. Group ${where(picture, setup, group[0], true)}.` : null;
   return `${open} ${range <= POPUP ? 'pop up group' : 'new group'}, ${where(picture, setup, group[0])}.`;
 }
@@ -410,15 +413,16 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
     memory.roll = random() * 2 - 1;
   }
 
+  const { threat = THREAT, merge = MERGE } = setup;
   for (const group of clusters(picture, setup)) {
     const ids = group.map((t) => t.id);
     const isNew = !first && ids.every((id) => !memory.known.has(id));
     const range = me ? miles(me, group[0]) : Infinity;
     let urgent = false;
-    if (range <= MERGE) {
+    if (range <= merge) {
       if (ids.every((id) => !memory.merged.has(id))) calls.push({ kind: 'merged', ids }), (urgent = made('merged'));
       ids.forEach((id) => (memory.merged.add(id), memory.threats.add(id)));
-    } else if (range <= THREAT && !ids.some((id) => picture.targets.includes(id))) {
+    } else if (range <= threat && !ids.some((id) => picture.targets.includes(id))) {
       if (ids.every((id) => !memory.threats.has(id))) calls.push({ kind: 'threat', ids }), (urgent = made('threat'));
       ids.forEach((id) => memory.threats.add(id));
     }
@@ -428,8 +432,8 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
       ids.forEach((id) => memory.tripped.add(id));
     }
     // Far enough out again, the next time counts anew.
-    if (range > MERGE + 2) ids.forEach((id) => memory.merged.delete(id));
-    if (range > THREAT + 5) ids.forEach((id) => memory.threats.delete(id));
+    if (range > merge + 2) ids.forEach((id) => memory.merged.delete(id));
+    if (range > threat + 5) ids.forEach((id) => memory.threats.delete(id));
     if (range > (setup.tripwire ?? 0) + 5) ids.forEach((id) => memory.tripped.delete(id));
     if (isNew && !urgent) calls.push({ kind: 'new', ids });
     ids.forEach((id) => memory.known.add(id));
