@@ -2,7 +2,7 @@
 // Brevity wording after ATP 1-02.1; distances are always nautical miles and feet, as on the radio.
 import { aspect, bearing, braa, groups, isAir, type Picture, type Point, type Track } from './scope.ts';
 
-export type Kind = 'missile' | 'threat' | 'merged' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'weapon' | 'splash' | 'sam' | 'ground' | 'checkin' | 'tower' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer' | 'mine' | 'sunrise' | 'sunset' | 'test';
+export type Kind = 'missile' | 'threat' | 'merged' | 'tripwire' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'weapon' | 'splash' | 'sam' | 'ground' | 'checkin' | 'tower' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer' | 'mine' | 'sunrise' | 'sunset' | 'test';
 /** step: which line of an exchange; ids then hold your aircraft. */
 export type Step = 'radio' | 'up' | 'taxi' | 'takeoff' | 'handoff' | 'rtb' | 'inbound' | 'parked' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer';
 export type Call = { kind: Kind; ids: number[]; step?: Step };
@@ -10,10 +10,11 @@ export type Call = { kind: Kind; ids: number[]; step?: Step };
  * checkin: a radio check when you spawn and the check-in once airborne, before any picture; 'mine' is your side of it.
  * tower: taxi, takeoff and landing at your side's airbases, and the handoffs to and from the controller.
  * bingo: the share of fuel left at which you call bingo.
+ * tripwire: miles from you; a hostile group crossing that line is called.
  * hold: say nothing yet (bullseye off and not spawned, so there is nothing to measure from). */
-export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number }; hold?: boolean; ground?: boolean; checkin?: boolean; tower?: boolean; bingo?: number };
+export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number }; hold?: boolean; ground?: boolean; checkin?: boolean; tower?: boolean; bingo?: number; tripwire?: number };
 /** started: the opening picture was called. pictured: mission time of the last one; roll: -1 to 1, where in the spread the next falls. */
-export type Memory = { mission: number; time: number; started: boolean; pictured: number; roll: number; known: Set<number>; threats: Set<number>; merged: Set<number>; missiles: Set<number>;
+export type Memory = { mission: number; time: number; started: boolean; pictured: number; roll: number; known: Set<number>; threats: Set<number>; merged: Set<number>; tripped: Set<number>; missiles: Set<number>;
   /** Your weapons in flight and what each goes for; fired waits until the salvo is over; hits counts down to the last chance of a splash. */
   shots: Map<number, number | undefined>; fired: number[]; firedAt: number; hits: Map<number, number>; splashed: Set<number>; sams: Set<number>;
   /** The aircraft that had its radio check, and the one that has checked in. */
@@ -25,7 +26,7 @@ export type Memory = { mission: number; time: number; started: boolean; pictured
   landed: number | null; mayday: number | null; bingo: number | null; armed: number | null; mud: Map<number, number>; singers: Set<number> };
 
 /** Lower goes first; the first two also cut off what is being said. */
-export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, bogey: 3, declare: 3, weapon: 3, splash: 3, sam: 2, picture: 4, ground: 4, checkin: 3, tower: 3, mine: 3, bingo: 3, winchester: 3, mayday: 1, mud: 3, singer: 3, new: 5, faded: 6, sunrise: 2.5, sunset: 2.5, test: 3 };
+export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, tripwire: 3, bogey: 3, declare: 3, weapon: 3, splash: 3, sam: 2, picture: 4, ground: 4, checkin: 3, tower: 3, mine: 3, bingo: 3, winchester: 3, mayday: 1, mud: 3, singer: 3, new: 5, faded: 6, sunrise: 2.5, sunset: 2.5, test: 3 };
 
 /** Where a call stands in the queue: your own mayday goes with the answer to it, ahead of the rest. The handoff and
  * check-in come before anything the controller tells, save a missile. */
@@ -41,7 +42,7 @@ const AIRBORNE = 15;
 // shortcut: air defences reaching less than this are left out as guns, not missiles; set it from a flight that shows the real values.
 const SAM_REACH = 4000;
 
-export const newMemory = (mission = 0): Memory => ({ mission, time: 0, started: false, pictured: 0, roll: 0, known: new Set(), threats: new Set(), merged: new Set(), missiles: new Set(), shots: new Map(), fired: [], firedAt: 0, hits: new Map(), splashed: new Set(), sams: new Set(), greeted: null, checked: null, tower: null, grounded: false, gearWasUp: false, landed: null, mayday: null, bingo: null, armed: null, mud: new Map(), singers: new Set() });
+export const newMemory = (mission = 0): Memory => ({ mission, time: 0, started: false, pictured: 0, roll: 0, known: new Set(), threats: new Set(), merged: new Set(), tripped: new Set(), missiles: new Set(), shots: new Map(), fired: [], firedAt: 0, hits: new Map(), splashed: new Set(), sams: new Set(), greeted: null, checked: null, tower: null, grounded: false, gearWasUp: false, landed: null, mayday: null, bingo: null, armed: null, mud: new Map(), singers: new Set() });
 
 const DIGITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'niner'];
 const SMALL = [...DIGITS.slice(0, 9), 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
@@ -259,6 +260,7 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
   if (call.kind === 'merged') return range <= MERGE + 1 ? `${setup.you}! Merged!${group.length > 1 ? ` ${capital(number(group.length))} contacts!` : ''}` : null;
   // Gone far again while it waited its turn: no threat any more.
   if (call.kind === 'threat') return me && range <= THREAT + 5 ? `${setup.you}! ${setup.us}! Threat! Group ${where(picture, setup, group[0], true)}!` : null;
+  if (call.kind === 'tripwire') return setup.tripwire && me && range <= setup.tripwire + 5 ? `${open} tripwire. Group ${where(picture, setup, group[0], true)}.` : null;
   return `${open} ${range <= POPUP ? 'pop up group' : 'new group'}, ${where(picture, setup, group[0])}.`;
 }
 
@@ -420,9 +422,15 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
       if (ids.every((id) => !memory.threats.has(id))) calls.push({ kind: 'threat', ids }), (urgent = made('threat'));
       ids.forEach((id) => memory.threats.add(id));
     }
+    // Your own line, once per group. What is inside it at the first look is in the picture already.
+    if (me && setup.tripwire && range <= setup.tripwire) {
+      if (!first && !urgent && range > THREAT && ids.every((id) => !memory.tripped.has(id))) calls.push({ kind: 'tripwire', ids }), (urgent = made('tripwire'));
+      ids.forEach((id) => memory.tripped.add(id));
+    }
     // Far enough out again, the next time counts anew.
     if (range > MERGE + 2) ids.forEach((id) => memory.merged.delete(id));
     if (range > THREAT + 5) ids.forEach((id) => memory.threats.delete(id));
+    if (range > (setup.tripwire ?? 0) + 5) ids.forEach((id) => memory.tripped.delete(id));
     if (isNew && !urgent) calls.push({ kind: 'new', ids });
     ids.forEach((id) => memory.known.add(id));
   }
@@ -444,7 +452,7 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
   const faded = [...picture.tracks.values()].filter((t) => memory.known.has(t.id) && t.lost && (t.age > 15 || (t.removedAt !== undefined && picture.time - t.removedAt > 10)));
   for (const group of groups(faded.map((t) => ({ ...t, seen: true })), 1)) calls.push({ kind: 'faded', ids: group.map((t) => t.id) });
   // Forgotten, so it is called afresh should it come back; so is whatever left the scope altogether.
-  for (const id of memory.known) if (!picture.tracks.has(id)) memory.known.delete(id), memory.threats.delete(id), memory.merged.delete(id);
-  faded.forEach((t) => (memory.known.delete(t.id), memory.threats.delete(t.id), memory.merged.delete(t.id)));
+  for (const id of memory.known) if (!picture.tracks.has(id)) memory.known.delete(id), memory.threats.delete(id), memory.merged.delete(id), memory.tripped.delete(id);
+  faded.forEach((t) => (memory.known.delete(t.id), memory.threats.delete(t.id), memory.merged.delete(t.id), memory.tripped.delete(t.id)));
   return calls.filter((call) => made(call.kind)).sort((a, b) => rank(a) - rank(b));
 }

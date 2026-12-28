@@ -322,3 +322,29 @@ test('ejecting from a landed aircraft ends the sortie without a mayday', () => {
   picture = step(picture, after({}));
   assert.deepEqual(watch(memory, picture, { ...setup, hold: true }), []);
 });
+
+test('a tripwire is called once per group as it crosses your line, not for what the picture already told', () => {
+  const trip = { ...setup, tripwire: 40 };
+  const at_ = (time: number, range: number) => snap(time, [foe({ z: range * NM })]);
+  const calls = fly([at_(0, 60), at_(1, 39), at_(2, 38), at_(3, 44), at_(4, 39), at_(5, 46), at_(6, 39)], trip);
+  assert.deepEqual(calls[1], ['Viper one one, Magic, tripwire. Group bra three six zero, thirty nine, eight thousand, hostile.']);
+  // Still inside, or only just out again: said already. Once well out, the next crossing counts anew.
+  assert.deepEqual([calls[2], calls[3], calls[4], calls[5]], [[], [], [], []]);
+  assert.equal(calls[6].length, 1);
+  // Inside the line from the start: the picture has it.
+  assert.deepEqual(fly([at_(0, 30), at_(1, 29)], trip)[1], []);
+});
+
+test('a tripwire stands for the new group call, stays out of the way of a threat, and is off unless set', () => {
+  const trip = { ...setup, tripwire: 40 };
+  const appears = (range: number, with_: Setup) => fly([snap(0, []), snap(1, [foe({ z: range * NM })])], with_)[1];
+  assert.equal(appears(30, trip).length, 1);
+  assert.match(appears(30, trip)[0]!, /tripwire/);
+  assert.match(appears(10, trip).join(' '), /Threat!/);
+  assert.doesNotMatch(appears(10, trip).join(' '), /tripwire/);
+  assert.doesNotMatch(appears(30, setup).join(' '), /tripwire/);
+  // Switched off, or gone far off, while it waited its turn.
+  const far = snap(0, [foe({ z: 60 * NM })]);
+  assert.equal(at(far, { kind: 'tripwire', ids: [2] }, trip), null);
+  assert.equal(at(snap(0, [foe({ z: 30 * NM })]), { kind: 'tripwire', ids: [2] }, setup), null);
+});

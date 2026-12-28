@@ -115,6 +115,7 @@ The scope speaks through a small service on your computer (Pocket TTS, on the CP
 | Tower and handoffs | taxi, takeoff and landing at your side's airbases |
 | Picture | after the check-in, then regularly |
 | New and pop-up group, faded | a hostile group appears or is lost |
+| Tripwire | a hostile group crosses the distance you set; off until ticked |
 | Threat, merged | a hostile group comes close |
 | Missile | one is coming at you, with how it guides (heat seeker, active radar and so on) |
 | Weapon release, splash | you shoot; your target goes down |
@@ -143,7 +144,7 @@ You report these yourself, and the controller answers:
 
 ### Settings
 
-**Settings** on the scope picks the voice (with **Play** to try it), volume, background sounds, callsigns, urgent delivery, how often the picture is repeated and the bingo fuel. Every type of call can be switched off.
+**Settings** on the scope picks the voice (with **Play** to try it), volume, background sounds, callsigns, urgent delivery, how often the picture is repeated, the tripwire distance and the bingo fuel. Every type of call can be switched off.
 
 ## Without the start script
 

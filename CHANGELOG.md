@@ -13,4 +13,5 @@ Nothing has been released yet; this is what the first version holds.
 - A controller that speaks with a local model (Pocket TTS) in a male or female voice: pictures, group, threat, merged, missile, weapon, SAM and ground calls, check-in, tower calls, and the answers to your bingo, winchester, mayday, mud and singer reports.
 - Controller settings: voice, volume, background sounds, callsigns, urgent delivery, picture interval, bingo fuel and a switch for every type of call.
 - A start script for Linux that runs the voice service with the game and opens the scope, and one for Windows (not tested).
+- A tripwire call, off by default: a warning when a hostile group crosses a distance you set.
 - The scope on a phone or tablet in your home network: switched on from the scope, opened by QR code, view only, with your bullseye, a phone layout and pinch zoom.

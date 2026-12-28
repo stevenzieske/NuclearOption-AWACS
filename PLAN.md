@@ -68,6 +68,7 @@ Brevity after the public multi-service brevity codes (ATP 1-02.1). Check wording
 | `DECLARE` | on request for the hooked track: hostile, friendly, neutral |
 | `THREAT` | a hostile group comes inside the threat range and you are not yet engaging it |
 | `NEW GROUP` / `POP-UP` | new track; pop-up when it appears close |
+| `TRIPWIRE` | a hostile group crosses your own line, 20 to 80 nm from you, off by default; once per group (wording not checked against the manual) |
 | `MERGED` | you and a hostile are within 3 nm |
 | `FADED` | a track is lost |
 
