@@ -49,8 +49,8 @@ aside form .input { flex: 1; }
   .spacer { display: none; }
 }
 /* A set height, as much as the window leaves, so what is below never moves when a call is said. */
-.voice .said { height: clamp(5em, 100vh - 780px, 14em); overflow-y: auto; }
-.asks { display: flex; gap: 4px; }
+.voice .said { height: clamp(5em, 100vh - 815px, 14em); overflow-y: auto; }
+.asks { display: flex; flex-wrap: wrap; gap: 4px; }
 .asks .btn { flex: 1 1 auto; padding-inline: 4px; white-space: nowrap; }
 #voice-settings { margin: auto; }
 #voice-settings .modal-body { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -64,7 +64,7 @@ aside form .input { flex: 1; }
 @media (max-height: 800px) and (min-width: 701px) {
   aside { gap: var(--space-2); padding: var(--space-2); }
   aside .card { gap: var(--space-1); padding: var(--space-2) var(--space-3); }
-  .voice .said { height: 4.5em; }
+  .voice .said { height: 3.5em; }
   .hooked { height: 17rem; }
 }
 

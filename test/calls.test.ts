@@ -482,3 +482,23 @@ test('on screen a bearing is three figures; the voice keeps the words', () => {
   assert.equal(written('Viper one one, Magic, bra zero three zero, five, two thousand, hot.'), 'Viper one one, Magic, bra 030, five, two thousand, hot.');
   assert.equal(written('Viper one one, mud, zero four five. Group, bra niner zero niner, heading three six zero.'), 'Viper one one, mud, 045. Group, bra 909, heading 360.');
 });
+
+test('vector home: bearing and distance from you to the nearest airfield of your side', () => {
+  const bases = [{ x: -60 * NM, z: 0, runways: [] }, { x: 12 * NM, z: 0, runways: [] }];
+  const heard = (s: Snapshot) => ask(newMemory(1), step(newPicture(), s), setup, 'home').map((call) => at(s, call));
+  assert.deepEqual(heard(snap(0, [], { bases })), ['Magic, Viper one one, request vector home.', 'Viper one one, Magic, home plate, bra zero niner zero, twelve.']);
+  assert.equal(heard(snap(0, [], { bases: [] }))[1], 'Viper one one, Magic, unable, no airfield.');
+  assert.equal(heard(snap(0, [], { bases, jam: 1 }))[1], 'Viper one one, Magic, unable, we are being jammed.');
+});
+
+test('say again repeats what the controller said last, in one piece', () => {
+  const s = snap(0, []);
+  const memory = newMemory(1);
+  const heard = () => ask(memory, step(newPicture(), s), setup, 'again').map((call) => at(s, call));
+  assert.deepEqual(heard(), ['Magic, Viper one one, say again.', 'Viper one one, Magic, nothing to repeat.']);
+  memory.said = 'Viper one one, Magic, picture clean.';
+  assert.equal(heard()[1], 'Viper one one, Magic, I say again, picture clean.');
+  // A line not said to you by name is repeated whole.
+  memory.said = 'Magic, group faded, bullseye zero niner zero, ten.';
+  assert.equal(heard()[1], 'Viper one one, Magic, I say again, Magic, group faded, bullseye zero niner zero, ten.');
+});

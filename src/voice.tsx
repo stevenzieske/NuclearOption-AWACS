@@ -46,11 +46,13 @@ const SOUND_HELP: Record<string, string> = {
   click: 'The click as the transmit key is pressed and released.',
 };
 
-// The same three as the keys in the game.
+// The same requests as in the wheel in the game.
 const ASKS: [Ask, string, string][] = [
   ['bogey', 'Bogey dope', 'Ask where the nearest hostile group is.'],
   ['declare', 'Declare', 'Ask what your selected target is.'],
   ['picture', 'Picture', 'Ask for the overview of the hostile groups.'],
+  ['home', 'Vector home', 'Ask for the way to your nearest airfield.'],
+  ['again', 'Say again', 'Ask the controller to repeat the last line.'],
 ];
 
 // When each came up, so that one that waited too long is left unsaid.
@@ -87,6 +89,7 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
   // The last picture call, which the game shows as text while it is said and for a while after.
   const [told, setTold] = useState('');
   const expiry = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pictureSaid = useRef('');
   const memory = useRef(newMemory());
   const audio = useRef<AudioContext | null>(null);
   const last = useRef<AudioBuffer | null>(null);
@@ -126,7 +129,11 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
       }
       setProblem('');
       setSaid(written(text));
-      const shown = call.kind === 'picture';
+      // What say again repeats: the controller's own lines, but no missile warning, which is stale a moment later.
+      if (!['mine', 'tower', 'test', 'missile', 'sunrise', 'sunset', 'again'].includes(call.kind)) memory.current.said = text;
+      if (call.kind === 'picture') pictureSaid.current = text;
+      // A repeated picture shows its text again.
+      const shown = call.kind === 'picture' || (call.kind === 'again' && call.text === pictureSaid.current);
       if (shown) {
         clearTimeout(expiry.current);
         setTold(written(text));

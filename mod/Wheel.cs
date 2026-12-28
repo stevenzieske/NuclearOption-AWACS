@@ -226,6 +226,8 @@ internal sealed class Wheel
                     Ask("Bogey dope", "bogey", "bogey"),
                     Ask("Declare", "declare", "declare"),
                     Ask("Picture", "picture", "picture"),
+                    Ask("Vector home", "home", "home"),
+                    Ask("Say again", "again", "again"),
                     Ring("Voice", "voice", "voice"),
                     Ring("Calls", "calls", "calls"),
                     Ring("Scope", "scope", "scope"),

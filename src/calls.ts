@@ -2,13 +2,14 @@
 // Brevity wording after ATP 1-02.1; distances are always nautical miles and feet, as on the radio.
 import { aspect, bearing, braa, groups, isAir, type Picture, type Point, type Track } from './scope.ts';
 
-export type Kind = 'missile' | 'threat' | 'merged' | 'tripwire' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'weapon' | 'splash' | 'sam' | 'ground' | 'checkin' | 'tower' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer' | 'mine' | 'sunrise' | 'sunset' | 'test';
+export type Kind = 'missile' | 'threat' | 'merged' | 'tripwire' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'weapon' | 'splash' | 'sam' | 'ground' | 'checkin' | 'tower' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer' | 'mine' | 'sunrise' | 'sunset' | 'test' | 'home' | 'again';
 /** step: which line of an exchange; ids then hold your aircraft. */
 export type Step = 'radio' | 'up' | 'taxi' | 'takeoff' | 'handoff' | 'rtb' | 'inbound' | 'parked' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer' | Ask | 'asked';
 /** What you can ask the controller for. */
-export type Ask = 'bogey' | 'declare' | 'picture';
+export type Ask = 'bogey' | 'declare' | 'picture' | 'home' | 'again';
 /** at: mission time it came up, for the calls that go out of date while they wait. */
-export type Call = { kind: Kind; ids: number[]; step?: Step; at?: number };
+/** text: what 'again' repeats. */
+export type Call = { kind: Kind; ids: number[]; step?: Step; at?: number; text?: string };
 /** bullseye null: every position is bra from you. off: calls not to make. every: the picture again after minutes ± spread.
  * checkin: a radio check when you spawn and the check-in once airborne, before any picture; 'mine' is your side of it.
  * tower: taxi, takeoff and landing at your side's airbases, and the handoffs to and from the controller.
@@ -19,7 +20,8 @@ export type Call = { kind: Kind; ids: number[]; step?: Step; at?: number };
  * hold: say nothing yet (bullseye off and not spawned, so there is nothing to measure from). */
 export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number }; hold?: boolean; ground?: boolean; checkin?: boolean; tower?: boolean; bingo?: number; tripwire?: number; threat?: number; merge?: number; vary?: (line: string, count: number) => number; hour?: number };
 /** started: the opening picture was called. pictured: mission time of the last one; roll: -1 to 1, where in the spread the next falls. */
-export type Memory = { mission: number; time: number; started: boolean; pictured: number; roll: number; known: Set<number>; threats: Set<number>; merged: Set<number>; tripped: Set<number>; missiles: Set<number>;
+export type Memory = { /** The controller's last line, for say again. */
+  said?: string; mission: number; time: number; started: boolean; pictured: number; roll: number; known: Set<number>; threats: Set<number>; merged: Set<number>; tripped: Set<number>; missiles: Set<number>;
   /** Your weapons in flight and what each goes for; fired waits until the salvo is over; hits counts down to the last chance of a splash. */
   shots: Map<number, number | undefined>; fired: number[]; firedAt: number; hits: Map<number, number>; splashed: Set<number>; sams: Set<number>;
   /** The aircraft that had its radio check, and the one that has checked in. */
@@ -31,7 +33,7 @@ export type Memory = { mission: number; time: number; started: boolean; pictured
   landed: number | null; mayday: number | null; bingo: number | null; armed: number | null; mud: Map<number, number>; singers: Set<number> };
 
 /** Lower goes first; the first two also cut off what is being said. */
-export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, tripwire: 3, bogey: 3, declare: 3, weapon: 3, splash: 3, sam: 2, picture: 4, ground: 4, checkin: 3, tower: 3, mine: 3, bingo: 3, winchester: 3, mayday: 1, mud: 3, singer: 3, new: 5, faded: 6, sunrise: 2.5, sunset: 2.5, test: 3 };
+export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, tripwire: 3, bogey: 3, declare: 3, weapon: 3, splash: 3, sam: 2, picture: 4, ground: 4, checkin: 3, tower: 3, mine: 3, bingo: 3, winchester: 3, mayday: 1, mud: 3, singer: 3, new: 5, faded: 6, sunrise: 2.5, sunset: 2.5, test: 3, home: 3, again: 3 };
 
 /** Where a call stands in the queue: your own mayday goes with the answer to it, ahead of the rest. The handoff and
  * check-in come before anything the controller tells, save a missile. */
@@ -53,7 +55,7 @@ const SITE = 3;
 export const newMemory = (mission = 0): Memory => ({ mission, time: 0, started: false, pictured: 0, roll: 0, known: new Set(), threats: new Set(), merged: new Set(), tripped: new Set(), missiles: new Set(), shots: new Map(), fired: [], firedAt: 0, hits: new Map(), splashed: new Set(), sams: new Set(), greeted: null, checked: null, tower: null, grounded: false, gearWasUp: false, landed: null, mayday: null, bingo: null, armed: null, mud: new Map(), singers: new Set() });
 
 /** Seconds a call may wait its turn before it no longer makes sense; those not named keep, or are checked against the picture. */
-const SHELF: Partial<Record<Kind, number>> = { weapon: 15, splash: 20, merged: 15, new: 30, faded: 30, tripwire: 30, sam: 30, bogey: 30, declare: 30, picture: 60, checkin: 60, tower: 60, mine: 60, bingo: 60, winchester: 60, mud: 20, singer: 15 };
+const SHELF: Partial<Record<Kind, number>> = { home: 30, again: 30, weapon: 15, splash: 20, merged: 15, new: 30, faded: 30, tripwire: 30, sam: 30, bogey: 30, declare: 30, picture: 60, checkin: 60, tower: 60, mine: 60, bingo: 60, winchester: 60, mud: 20, singer: 15 };
 
 const DIGITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'niner'];
 const SMALL = [...DIGITS.slice(0, 9), 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
@@ -223,6 +225,10 @@ function exchange(call: Call, picture: Picture, setup: Setup): string | null {
       return `${to(setup.us)} declare.`;
     case 'picture':
       return `${to(setup.us)} request picture.`;
+    case 'home':
+      return `${to(setup.us)} request vector home.`;
+    case 'again':
+      return `${to(setup.us)} say again.`;
     case 'radio':
       return mine
         ? `${to(setup.us)} ${one(setup, 'radio', 'radio check.', 'how do you read?', `${hello}, radio check.`)}`
@@ -305,6 +311,8 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
   if (call.kind === 'sunrise' || call.kind === 'sunset') return `All players, ${setup.us}, ${call.kind}.`;
   const asked = call.step === 'asked';
   if (call.step && !asked) return exchange(call, picture, setup);
+  // Repeated as it was said, whatever has happened since.
+  if (call.kind === 'again') return call.text ? `${open} I say again, ${call.text.startsWith(`${open} `) ? call.text.slice(open.length + 1) : call.text}` : `${open} nothing to repeat.`;
   if (setup.hold) return null;
   if (call.kind === 'missile') {
     const t = picture.tracks.get(call.ids[0]);
@@ -332,6 +340,11 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
   }
   // Everything below tells positions, which a jammed scope does not have.
   if (picture.jam > 0) return asked ? `${open} unable, we are being jammed.` : null;
+  if (call.kind === 'home') {
+    if (!me) return null;
+    const [base] = [...(picture.bases ?? [])].sort((a, b) => miles(me, a) - miles(me, b));
+    return base ? `${open} home plate, bra ${position(me, base)}.` : `${open} unable, no airfield.`;
+  }
   if (call.kind === 'faded') {
     const t = picture.tracks.get(call.ids[0]);
     const from = setup.bullseye ?? me;
@@ -378,7 +391,7 @@ export function ask(memory: Memory, picture: Picture, setup: Setup, what: Ask): 
   if (what === 'picture') (memory.started = true), (memory.pictured = picture.time);
   return [
     { kind: 'mine', ids: [me.id], step: what },
-    { kind: what, ids: what === 'declare' ? picture.targets : [], step: 'asked' },
+    { kind: what, ids: what === 'declare' ? picture.targets : [], step: 'asked', ...(what === 'again' && { text: memory.said }) },
   ];
 }
 

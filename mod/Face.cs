@@ -11,7 +11,7 @@ namespace NuclearOptionAwacs;
 internal sealed class Face
 {
     // In the order of icons.png, as icons.py draws it.
-    private static readonly string[] Names = { "bogey", "declare", "picture", "voice", "calls", "scope", "power", "gender", "volup", "voldown", "urgent", "chat", "threat", "tripwire", "sam", "checkin", "tower", "ground", "zoomin", "zoomout", "centre", "bullseye", "panel", "back", "close" };
+    private static readonly string[] Names = { "bogey", "declare", "picture", "voice", "calls", "scope", "power", "gender", "volup", "voldown", "urgent", "chat", "threat", "tripwire", "sam", "checkin", "tower", "ground", "zoomin", "zoomout", "centre", "bullseye", "panel", "back", "close", "home", "again" };
     private const float Radius = 90;
 
     private GameObject root;

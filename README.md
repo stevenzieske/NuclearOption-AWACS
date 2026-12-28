@@ -150,6 +150,8 @@ You report these yourself, and the controller answers:
 | Bogey dope | the nearest hostile group from you |
 | Declare | your selected target (up to three): whose, what type, where, heading and speed, and for a ground target at an air defence how far to stay away; while jammed only whose and what |
 | Picture | the overview of the hostile groups |
+| Vector home | bearing and distance to your nearest airfield |
+| Say again | the controller's last line once more |
 
 Start the voice first. There is no answer before your check-in.
 
@@ -159,7 +161,7 @@ In the game's **Settings → Controls → Open Control Bindings Menu**, bind a k
 
 | Ring | Entries |
 |---|---|
-| Main | Close, Bogey dope, Declare, Picture, Voice, Calls, Scope |
+| Main | Close, Bogey dope, Declare, Picture, Vector home, Say again, Voice, Calls, Scope |
 | Voice | voice on or off, female or male, louder, quieter, urgent delivery, vary the small talk |
 | Calls | picture, threat and merged, tripwire, SAM, check-in, tower, ground picture |
 | Scope | zoom in and out, centre on me, bullseye, picture text |

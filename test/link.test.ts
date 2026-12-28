@@ -80,7 +80,7 @@ test('the bullseye from the share service is handed on', (t) => {
 });
 
 test('the game may ask for a call, or set something on this very page only', () => {
-  assert.equal(readRequest('declare'), 'declare');
+  for (const ask of ['declare', 'home', 'again']) assert.equal(readRequest(ask), ask);
   const command = { page: PAGE, set: 'volume', value: 50 };
   assert.deepEqual(readRequest(command), command);
   for (const other of ['eject', { ...command, page: 'another' }, { page: PAGE, value: 1 }, null, 7]) assert.equal(readRequest(other), null);

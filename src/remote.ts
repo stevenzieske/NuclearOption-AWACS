@@ -9,7 +9,7 @@ export const PAGE = Math.random().toString(36).slice(2);
 export type Command = { page: string; set: string; value: unknown; kind?: unknown };
 
 export function readRequest(data: unknown): Ask | Command | null {
-  if (data === 'bogey' || data === 'declare' || data === 'picture') return data;
+  if (data === 'bogey' || data === 'declare' || data === 'picture' || data === 'home' || data === 'again') return data;
   const command = data as Command | null;
   return typeof command === 'object' && command?.page === PAGE && typeof command.set === 'string' ? command : null;
 }
