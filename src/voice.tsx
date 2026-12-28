@@ -45,7 +45,7 @@ const TEXTS: [Kind, string, string][] = [
   ['tripwire', 'Tripwire', 'The early warning at the tripwire distance.'],
   ['bogey', 'Bogey dope', 'The answer to your bogey dope.'],
   ['declare', 'Declare', 'Whose side a target is on.'],
-  ['home', 'Vector home', 'The way to your nearest airfield.'],
+  ['home', 'Vector home', 'The way to the nearest field you can land at.'],
 ];
 
 const SOUND_HELP: Record<string, string> = {
@@ -61,7 +61,7 @@ const ASKS: [Ask, string, string][] = [
   ['bogey', 'Bogey dope', 'Ask where the nearest hostile group is.'],
   ['declare', 'Declare', 'Ask what your selected target is.'],
   ['picture', 'Picture', 'Ask for the overview of the hostile groups.'],
-  ['home', 'Vector home', 'Ask for the way to your nearest airfield.'],
+  ['home', 'Vector home', 'Ask for the way to the nearest field your aircraft can land at.'],
   ['again', 'Say again', 'Ask the controller to repeat the last line.'],
 ];
 

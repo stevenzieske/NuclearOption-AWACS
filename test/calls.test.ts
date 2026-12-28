@@ -221,8 +221,8 @@ test('no tower calls with them switched off, or away from a base', () => {
 const air = (time: number, rest: Partial<Snapshot> = {}) => snap(time, [], { agl: 500, ...rest });
 
 test('bingo and winchester once each, with the way home', () => {
-  const home = [{ x: 0, z: -15 * NM, runways: [] }];
-  const calls = fly([air(0, { fuel: 0.9, ammo: 4, bases: home }), air(1, { fuel: 0.24, ammo: 0, bases: home }), air(2, { fuel: 0.23, ammo: 0, bases: home })], { ...setup, bingo: 0.25 });
+  const home = { x: 0, z: -15 * NM };
+  const calls = fly([air(0, { fuel: 0.9, ammo: 4, home }), air(1, { fuel: 0.24, ammo: 0, home }), air(2, { fuel: 0.23, ammo: 0, home })], { ...setup, bingo: 0.25 });
   assert.deepEqual(calls[1], [
     'Magic, Viper one one, bingo.',
     'Viper one one, Magic, copy bingo, return to base, home plate one eight zero, fifteen.',
@@ -483,12 +483,14 @@ test('on screen a bearing is three figures; the voice keeps the words', () => {
   assert.equal(written('Viper one one, mud, zero four five. Group, bra niner zero niner, heading three six zero.'), 'Viper one one, mud, 045. Group, bra 909, heading 360.');
 });
 
-test('vector home: bearing and distance from you to the nearest airfield of your side', () => {
-  const bases = [{ x: -60 * NM, z: 0, runways: [] }, { x: 12 * NM, z: 0, runways: [] }];
+test('vector home: the way to the field the game would send your aircraft to, not just the nearest', () => {
+  // A helipad next to you, which the game would not send a jet to.
+  const bases = [{ x: 2 * NM, z: 0, runways: [] }, { x: 12 * NM, z: 0, runways: [] }];
+  const home = { x: 12 * NM, z: 0 };
   const heard = (s: Snapshot) => ask(newMemory(1), step(newPicture(), s), setup, 'home').map((call) => at(s, call));
-  assert.deepEqual(heard(snap(0, [], { bases })), ['Magic, Viper one one, request vector home.', 'Viper one one, Magic, home plate, bra zero niner zero, twelve.']);
-  assert.equal(heard(snap(0, [], { bases: [] }))[1], 'Viper one one, Magic, unable, no airfield.');
-  assert.equal(heard(snap(0, [], { bases, jam: 1 }))[1], 'Viper one one, Magic, unable, we are being jammed.');
+  assert.deepEqual(heard(snap(0, [], { bases, home })), ['Magic, Viper one one, request vector home.', 'Viper one one, Magic, home plate, bra zero niner zero, twelve.']);
+  assert.equal(heard(snap(0, [], { bases, home: null }))[1], 'Viper one one, Magic, unable, no airfield.');
+  assert.equal(heard(snap(0, [], { bases, home, jam: 1 }))[1], 'Viper one one, Magic, unable, we are being jammed.');
 });
 
 test('say again repeats what the controller said last, in one piece', () => {

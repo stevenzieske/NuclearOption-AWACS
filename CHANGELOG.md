@@ -31,7 +31,7 @@ Nothing has been released yet; this is what the first version holds.
 - Your own radio traffic: radio check, check-in, tower calls with handoffs, and bingo, winchester, mayday, mud and singer reports, with the controller's answers.
 - You can ask for bogey dope, declare (type, position, heading and speed of your selected target, and how far to stay from its air defences) and picture, with the wheel in the game or a button on the scope.
 - A wheel in the game, on a button you set there, to ask for calls and change the voice, calls and scope; and calls as text under the HUD's weapon boxes: the picture, and any other call chosen in the settings. Bearings are shown as figures.
-- Vector home, the way to your nearest airfield, and say again, the controller's last line once more.
+- Vector home, the way to the nearest field your aircraft can land at, and say again, the controller's last line once more.
 - Sunrise when the controller comes on station and sunset when it leaves.
 - Until you check in, the controller says nothing but sunrise and sunset.
 - Calls are queued and never talk over each other; urgent ones cut off lesser ones and sound more urgent. One that waited too long is left unsaid.

@@ -216,11 +216,8 @@ function exchange(call: Call, picture: Picture, setup: Setup): string | null {
   // Overtaken while it waited: nothing about landing once you are down, or about departing once you are off.
   const up = (picture.agl ?? Infinity) > AIRBORNE;
   if (up ? call.step === 'taxi' || call.step === 'takeoff' : call.step === 'rtb' || call.step === 'inbound') return null;
-  /** Your nearest base, told from where you are. */
-  const home = () => {
-    const [base] = [...(picture.bases ?? [])].sort((a, b) => miles(me, a) - miles(me, b));
-    return base && picture.jam === 0 ? `, home plate ${position(me, base)}` : '';
-  };
+  /** The field your aircraft can land at, told from where you are. */
+  const home = () => (picture.home && picture.jam === 0 ? `, home plate ${position(me, picture.home)}` : '');
   const open = `${setup.you}, ${call.kind === 'tower' ? 'Tower' : setup.us},`;
   const to = (whom: string) => `${whom}, ${setup.you},`;
   const hello = greeting(setup);
@@ -348,8 +345,7 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
   if (picture.jam > 0) return asked ? `${open} unable, we are being jammed.` : null;
   if (call.kind === 'home') {
     if (!me) return null;
-    const [base] = [...(picture.bases ?? [])].sort((a, b) => miles(me, a) - miles(me, b));
-    return base ? `${open} home plate, bra ${position(me, base)}.` : `${open} unable, no airfield.`;
+    return picture.home ? `${open} home plate, bra ${position(me, picture.home)}.` : `${open} unable, no airfield.`;
   }
   if (call.kind === 'faded') {
     const t = picture.tracks.get(call.ids[0]);

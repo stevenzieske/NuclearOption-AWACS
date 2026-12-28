@@ -150,7 +150,7 @@ You report these yourself, and the controller answers:
 | Bogey dope | the nearest hostile group from you |
 | Declare | your selected target (up to three): whose, what type, where, heading and speed, and for a ground target at an air defence how far to stay away; while jammed only whose and what |
 | Picture | the overview of the hostile groups |
-| Vector home | bearing and distance to your nearest airfield |
+| Vector home | bearing and distance to the nearest field your aircraft can land at |
 | Say again | the controller's last line once more |
 
 Start the voice first. There is no answer before your check-in.

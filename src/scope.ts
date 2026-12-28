@@ -11,7 +11,7 @@ export type Unit = { id: number; side: Side; kind: Kind; name: string; x: number
 };
 /** An airbase of your side; a runway is [x1, z1, x2, z2, reversible, takeoff, landing]. */
 export type Base = Point & { runways: [number, number, number, number, boolean, boolean, boolean][] };
-export type Snapshot = { fuel?: number | null; ammo?: number | null; ejected?: number | null; mud?: Ping[]; singer?: number[]; seekers?: Record<string, string>; hdg?: number | null; gear?: boolean; bases?: Base[]; mission: number; time: number; paused?: boolean; agl?: number | null; jam: number; me: number | null; targets: number[]; incoming: number[]; units: Unit[] };
+export type Snapshot = { fuel?: number | null; ammo?: number | null; ejected?: number | null; mud?: Ping[]; singer?: number[]; seekers?: Record<string, string>; hdg?: number | null; gear?: boolean; bases?: Base[]; home?: Point | null; mission: number; time: number; paused?: boolean; agl?: number | null; jam: number; me: number | null; targets: number[]; incoming: number[]; units: Unit[] };
 export type MapPicture = { name: string; width: number; height: number; image: string };
 export type Point = { x: number; z: number };
 
@@ -29,7 +29,7 @@ export type Track = Unit & {
 };
 /** A surface radar that has you: only the bearing, as the warning receiver shows it. */
 export type Ping = { id: number; bearing: number };
-export type Picture = { fuel?: number; ammo?: number; ejected?: number; mud?: Ping[]; singer?: number[]; seekers?: Record<string, string>; hdg?: number; gear?: boolean; bases?: Base[]; mission: number; time: number; paused: boolean; agl?: number; jam: number; me: number | null; targets: number[]; incoming: number[]; tracks: Map<number, Track> };
+export type Picture = { fuel?: number; ammo?: number; ejected?: number; mud?: Ping[]; singer?: number[]; seekers?: Record<string, string>; hdg?: number; gear?: boolean; bases?: Base[]; home?: Point; mission: number; time: number; paused: boolean; agl?: number; jam: number; me: number | null; targets: number[]; incoming: number[]; tracks: Map<number, Track> };
 
 export const NM = 1852;
 
@@ -57,7 +57,7 @@ export function step(picture: Picture, snap: Snapshot): Picture {
     const gone = track.removedAt !== undefined && snap.time - track.removedAt > (track.kind === 'missile' ? 5 : 30);
     if (gone || (track.lost && flies && track.age > 60)) tracks.delete(track.id);
   }
-  return { fuel: snap.fuel ?? undefined, ammo: snap.ammo ?? undefined, ejected: snap.ejected ?? undefined, mud: snap.mud, singer: snap.singer, seekers: snap.seekers, hdg: snap.hdg ?? undefined, gear: snap.gear, bases: snap.bases, mission: snap.mission, time: snap.time, paused: snap.paused ?? false, agl: snap.agl ?? undefined, jam: snap.jam, me: snap.me, targets: snap.targets, incoming: snap.incoming, tracks };
+  return { fuel: snap.fuel ?? undefined, ammo: snap.ammo ?? undefined, ejected: snap.ejected ?? undefined, mud: snap.mud, singer: snap.singer, seekers: snap.seekers, hdg: snap.hdg ?? undefined, gear: snap.gear, bases: snap.bases, home: snap.home ?? undefined, mission: snap.mission, time: snap.time, paused: snap.paused ?? false, agl: snap.agl ?? undefined, jam: snap.jam, me: snap.me, targets: snap.targets, incoming: snap.incoming, tracks };
 }
 
 function move(track: Track, old: Track | undefined, time: number) {

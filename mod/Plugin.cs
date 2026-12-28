@@ -130,6 +130,7 @@ public class Plugin : BaseUnityPlugin
         var mud = new JArray();
         float? fuel = null;
         int? ammo = null;
+        JObject home = null;
 
         // Read before a new aircraft replaces the one that was ejected from.
         if (flown != null && flown.HasEjected()) ejected = flown.persistentID.Id;
@@ -144,6 +145,7 @@ public class Plugin : BaseUnityPlugin
             if (!aircraft.HasEjected()) ejected = null;
             fuel = aircraft.GetFuelLevel();
             ammo = Ordnance(aircraft);
+            home = Home(hq, aircraft);
             foreach (var ping in pings)
                 if (ping.Key != null && !ping.Key.disabled && Time.timeSinceLevelLoad - ping.Value < 4) // as long as the game keeps its own marker
                 {
@@ -204,6 +206,7 @@ public class Plugin : BaseUnityPlugin
             ["hdg"] = hdg == null ? (double?)null : Math.Round(hdg.Value),
             ["gear"] = gear,
             ["bases"] = Bases(hq),
+            ["home"] = home,
             ["fuel"] = fuel == null ? (double?)null : Math.Round(fuel.Value, 3),
             ["ammo"] = ammo,
             ["ejected"] = ejected,
@@ -300,6 +303,24 @@ public class Plugin : BaseUnityPlugin
             bases.Add(new JObject { ["x"] = Math.Round(at.x), ["z"] = Math.Round(at.z), ["runways"] = runways });
         }
         return bases;
+    }
+
+    /// <summary>Where this aircraft can land, the nearest first, asked of the game as its HUD asks: a runway level and long
+    /// enough for the weight, a deck that will do, or a pad large enough. Null: nowhere.</summary>
+    private static JObject Home(FactionHQ hq, Aircraft aircraft)
+    {
+        var parameters = aircraft.GetAircraftParameters();
+        var query = new RunwayQuery
+        {
+            RunwayType = RunwayQueryType.Any,
+            MinSize = parameters.takeoffDistance,
+            TailHook = aircraft.weaponManager != null && aircraft.weaponManager.HasTailHook(),
+            LandingSpeed = Mathf.Sqrt(aircraft.GetMass() / aircraft.definition.aircraftInfo.maxWeight) * parameters.takeoffSpeed,
+        };
+        var airbase = hq.GetNearestAirbase(aircraft.transform.position, query);
+        if (airbase == null || airbase.center == null) return null;
+        var at = airbase.center.position.ToGlobalPosition();
+        return new JObject { ["x"] = Math.Round(at.x), ["z"] = Math.Round(at.z) };
     }
 
     /// <summary>What the calls about weapons need: your own missiles and bombs, and how far an enemy's air defence reaches.</summary>
