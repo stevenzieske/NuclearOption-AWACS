@@ -4,16 +4,17 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
-Nothing has been released yet; this is what the first version holds.
+## [0.1.0] - 2026-12-28
+
+The first release.
 
 ### Added
 
-- An open scope tab reloads itself once the page has been updated or rebuilt, between games.
-- A release zip with the mod and the scope already built, made by `scripts/package.py`.
 #### Mod and connection
 
 - A BepInEx mod that streams what your in-game map shows, map picture included, to the scope. It only reads from the game.
 - Both the mod and the voice service serve your computer only; reading the game's data needs a token.
+- A release zip with the mod and the scope already built, made by `scripts/package.py`.
 
 #### Radar scope
 
@@ -24,6 +25,7 @@ Nothing has been released yet; this is what the first version holds.
 - Panels on both sides of the map that need no scrolling, a light and a dark theme, and a note while the game is paused.
 - Record a flight and play it back without the game.
 - The scope waits for the game and connects by itself, and asks before you close it while the game runs.
+- An open scope tab reloads itself once the page has been updated or rebuilt, between games.
 
 #### Controller voice
 

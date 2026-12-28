@@ -58,7 +58,7 @@ Unpack BepInEx 5 into `<game>`, so that `winhttp.dll` lies next to `NuclearOptio
 
 Take the download or build from source.
 
-**Download:** each [release](https://github.com/stevenzieske/NuclearOption-AWACS/releases) has a `NuclearOption-AWACS-<version>.zip` with the mod and the scope already built. Unpack it where it may stay, and copy `NuclearOptionAwacs.dll` from it into `<game>/BepInEx/plugins/`. Create the folder if it is missing. Then go on with step 3. If there is no release yet, build from source.
+**Download:** each [release](https://github.com/stevenzieske/NuclearOption-AWACS/releases) has a `NuclearOption-AWACS-<version>.zip` with the mod and the scope already built. Unpack it where it may stay, and copy `NuclearOptionAwacs.dll` from it into `<game>/BepInEx/plugins/`. Create the folder if it is missing. Then go on with step 3.
 
 **Source:**
 
