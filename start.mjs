@@ -2,6 +2,7 @@
 // Steam launch options: "C:\path\to\NuclearOption-AWACS\start.bat" %command%
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,9 +28,22 @@ if (!running) {
   service.on('error', () => console.error('awacs: uv not found, no voice'));
 }
 
+// A scope tab left open from before knocks every second and connects by itself (voice/there.py on Linux).
+const there = () =>
+  new Promise((done) => {
+    const server = createServer((request, response) => {
+      response.writeHead(204).end();
+      if (request.method === 'POST' && request.url === '/awacs-scope' && request.headers.origin === 'null') found(true);
+    });
+    const found = (yes) => (clearTimeout(timer), server.close(), server.closeAllConnections(), done(yes));
+    const timer = setTimeout(found, 3000, false);
+    server.on('error', () => found(false)).listen(42683, '127.0.0.1');
+  });
+
 const page = join(here, 'dist/index.html');
 // Explorer opens the page in the default browser and needs no quoting.
-if (existsSync(page)) spawn('explorer', [page], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+if (existsSync(page))
+  void there().then((open) => open || spawn('explorer', [page], { stdio: 'ignore', detached: true }).on('error', () => {}).unref());
 else console.error('awacs: no dist/index.html, run pnpm build');
 
 const stop = () => {

@@ -49,5 +49,5 @@ Nothing has been released yet; this is what the first version holds.
 
 #### Setup and tools
 
-- A start script for Linux that runs the voice service with the game and opens the scope, and one for Windows (not tested).
+- A start script for Linux that runs the voice service with the game and opens the scope, and one for Windows (not tested). A scope tab that is still open is used again.
 - A voice test page to compare voices and models by ear.

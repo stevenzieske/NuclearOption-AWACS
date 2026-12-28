@@ -77,7 +77,7 @@ Windows:
 
 `WINEDLLOVERRIDES` lets Proton load BepInEx; Windows does not need it.
 
-The start script runs the voice service for as long as the game runs, writes the token to `dist/token.js` and opens the scope in your browser. On Linux, with Firefox as the default browser, the scope is a new tab, and on KDE Plasma its window comes to the front. On Windows it opens in the default browser, and a console window stays open while the game runs.
+The start script runs the voice service for as long as the game runs, writes the token to `dist/token.js` and opens the scope in your browser. A scope tab you left open is used again: the script listens on `127.0.0.1:42683` for up to 3 seconds, and only opens a new one if no tab answers. It does not switch to that tab for you. On Linux, with Firefox as the default browser, a new scope is a tab, and on KDE Plasma its window comes to the front. On Windows it opens in the default browser, and a console window stays open while the game runs.
 
 ### 4. First start
 

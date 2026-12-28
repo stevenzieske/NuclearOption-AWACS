@@ -82,6 +82,13 @@ function App() {
     addEventListener('hashchange', again);
     return () => removeEventListener('hashchange', again);
   }, []);
+  // Without a game, knock for the start script: where a tab is open already it opens no other.
+  useEffect(() => {
+    if (SHARED || up) return;
+    const knock = () => void fetch('http://127.0.0.1:42683/awacs-scope', { method: 'POST', mode: 'no-cors' }).catch(() => {});
+    const timer = setInterval(knock, 1000);
+    return () => clearInterval(timer);
+  }, [up]);
   // While the game is there or a recording runs, closing the tab asks first. Firefox only asks on a page that was clicked.
   useEffect(() => {
     if (!up && !recording) return;

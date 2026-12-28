@@ -47,9 +47,9 @@ raise_scope() {
   host qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.start
 }
 
+# A scope tab left open from before connects by itself, so none is opened then. Beside the game, which need not wait.
 if [[ -f $here/dist/index.html ]]; then
-  open_scope
-  raise_scope >/dev/null 2>&1 &
+  { host python3 -I "$here/voice/there.py" || open_scope; raise_scope >/dev/null 2>&1; } &
 else
   echo "awacs: no dist/index.html, run pnpm build" >&2
 fi
