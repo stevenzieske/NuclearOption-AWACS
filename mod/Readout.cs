@@ -8,16 +8,17 @@ namespace NuclearOptionAwacs;
 internal sealed class Readout
 {
     // In the panel's own units, under its top and left of its right edge. The game's two boxes end 155 down and are 381
-    // wide. The dark frame is one picture stretched over the panel, and its visible part ends 161 of 225 down.
-    private const float Top = 165, Width = 381, Right = 2, Pad = 8, Margin = 9, FrameShows = 161;
+    // wide. The dark frame is one picture over the panel, 225 high: its visible part ends 161 down, and the screen's
+    // edge cuts it 59 down.
+    private const float Top = 165, Width = 381, Right = 2, Pad = 8, Margin = 9, FrameShows = 161, ScreenEdge = 59;
 
     private WeaponStatus weapon;
-    private RectTransform panel, box;
-    private Vector2 own;
+    private RectTransform box;
+    private Image frame, longer;
     private TMP_Text words, like;
     private float look;
 
-    /// <summary>Every frame. Nothing to say, or no weapon panel: no box, and the panel as the game made it.</summary>
+    /// <summary>Every frame. Nothing to say, or no weapon panel: no box, and the frame as the game made it.</summary>
     public void Show(string text)
     {
         var say = !string.IsNullOrEmpty(text);
@@ -26,18 +27,29 @@ internal sealed class Readout
         if (!say)
         {
             if (!box.gameObject.activeSelf) return;
-            box.gameObject.SetActive(false);
-            panel.sizeDelta = own;
+            Shown(false);
             return;
         }
-        box.gameObject.SetActive(true);
+        Shown(true);
         // The HUD's colour is the player's to set, so it is taken over as it is now.
         words.color = like.color;
         words.text = text;
         var height = words.GetPreferredValues(text, Width - 2 * Pad, 0).y + 2 * Pad;
         box.sizeDelta = new Vector2(Width, height);
-        // The panel hangs from its top right corner, so only its frame grows, downwards: the game's boxes stay put.
-        panel.sizeDelta = new Vector2(own.x, own.y * (Top + height + Margin) / FrameShows);
+        // Stretched around the screen's edge, so that its top does not come down into view.
+        var by = (Top + height + Margin - ScreenEdge) / (FrameShows - ScreenEdge);
+        var own = ((RectTransform)frame.transform).rect.size;
+        longer.rectTransform.sizeDelta = new Vector2(own.x, own.y * by);
+        longer.rectTransform.anchoredPosition = new Vector2(0, ScreenEdge * (by - 1));
+        longer.color = frame.color;
+    }
+
+    /// <summary>The box with our longer copy of the frame behind it, or the game's frame alone.</summary>
+    private void Shown(bool on)
+    {
+        box.gameObject.SetActive(on);
+        longer.gameObject.SetActive(on);
+        frame.enabled = !on;
     }
 
     private void Build()
@@ -46,19 +58,27 @@ internal sealed class Readout
         look = Time.unscaledTime + 1;
         if (weapon == null) weapon = Object.FindAnyObjectByType<WeaponStatus>();
         if (weapon == null) return;
-        panel = (RectTransform)weapon.transform.parent;
+        var panel = weapon.transform.parent;
+        frame = panel.GetComponent<Image>();
         var flares = panel.Find("countermeasuresBackground");
         var back = flares == null ? null : flares.GetComponent<Image>();
         var name = flares == null ? null : flares.Find("countermeasureName");
         like = name == null ? null : name.GetComponent<TMP_Text>();
-        if (back == null || like == null) return;
-        own = panel.sizeDelta;
+        if (frame == null || back == null || like == null) return;
+
+        var copy = new GameObject("AwacsFrame", typeof(RectTransform));
+        copy.transform.SetParent(panel, false);
+        // Behind the game's boxes.
+        copy.transform.SetAsFirstSibling();
+        longer = copy.AddComponent<Image>();
+        (longer.sprite, longer.type, longer.raycastTarget) = (frame.sprite, frame.type, false);
+        TopRight(longer.rectTransform, Vector2.zero);
+        copy.SetActive(false);
 
         var made = new GameObject("AwacsPicture", typeof(RectTransform));
         made.transform.SetParent(panel, false);
         box = (RectTransform)made.transform;
-        (box.anchorMin, box.anchorMax, box.pivot) = (Vector2.one, Vector2.one, Vector2.one);
-        box.anchoredPosition = new Vector2(-Right, -Top);
+        TopRight(box, new Vector2(-Right, -Top));
         var tint = made.AddComponent<Image>();
         (tint.sprite, tint.type, tint.color, tint.raycastTarget) = (back.sprite, back.type, back.color, false);
         made.SetActive(false);
@@ -74,5 +94,11 @@ internal sealed class Readout
         words.overflowMode = TextOverflowModes.Overflow;
         // It shows words that came from the page.
         words.richText = false;
+    }
+
+    private static void TopRight(RectTransform at, Vector2 from)
+    {
+        (at.anchorMin, at.anchorMax, at.pivot) = (Vector2.one, Vector2.one, Vector2.one);
+        at.anchoredPosition = from;
     }
 }
