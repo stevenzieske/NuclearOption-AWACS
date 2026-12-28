@@ -111,3 +111,6 @@ aside form .input { flex: 1; }
   .tabs .segment { min-height: 44px; }
   .peek { max-height: calc(100% - 2 * var(--space-2)); }
 }
+
+/* Resting the mouse on a setting says what it does. */
+label[title], .field-label[title] { cursor: help; }

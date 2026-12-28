@@ -12,27 +12,36 @@ const VOICES = [
   ['michael', 'Male: Michael'],
   ['george', 'Male: George'],
 ];
-const CALLS: [Kind, string][] = [
-  ['missile', 'Missile'],
-  ['threat', 'Threat'],
-  ['merged', 'Merged'],
-  ['new', 'New and pop-up group'],
-  ['faded', 'Faded'],
-  ['picture', 'Picture'],
-  ['weapon', 'Weapon release'],
-  ['splash', 'Splash'],
-  ['sam', 'SAM'],
-  ['checkin', 'Check-in'],
-  ['tower', 'Tower and handoffs'],
-  ['bingo', 'Bingo'],
-  ['winchester', 'Winchester'],
-  ['mayday', 'Mayday'],
-  ['mud', 'Mud'],
-  ['singer', 'Singer'],
-  ['mine', 'My side of the radio'],
-  ['sunrise', 'Sunrise'],
-  ['sunset', 'Sunset'],
+// Each with what it does, shown when the mouse rests on it.
+const CALLS: [Kind, string, string][] = [
+  ['missile', 'Missile', 'Warns you of a missile coming at you, with how it guides and where it comes from.'],
+  ['threat', 'Threat', 'Warns you when a hostile group comes inside the threat distance and you are not yet engaging it.'],
+  ['merged', 'Merged', 'Tells you that a hostile group is inside the merged distance: the fight is close in.'],
+  ['new', 'New and pop-up group', 'Reports a hostile group when it appears. Within 20 nm it is a pop-up group.'],
+  ['faded', 'Faded', 'Says where a hostile group was when contact with it is lost.'],
+  ['picture', 'Picture', 'The overview of the hostile air groups, after your check-in and then regularly.'],
+  ['weapon', 'Weapon release', 'The controller repeats what you fire, such as fox three or rifle.'],
+  ['splash', 'Splash', 'Confirms that the target of your weapon went down.'],
+  ['sam', 'SAM', 'Warns you when you come within reach of an air defence shown on your map.'],
+  ['checkin', 'Check-in', 'The radio check when you spawn and the check-in once airborne. With it on, the controller tells you nothing before you checked in.'],
+  ['tower', 'Tower and handoffs', 'Taxi, takeoff and landing calls at your airbases, and the handoffs to and from the controller.'],
+  ['bingo', 'Bingo', 'You report that your fuel is down to the bingo level, and the controller answers.'],
+  ['winchester', 'Winchester', 'You report that your last missile, bomb or rocket is gone.'],
+  ['mayday', 'Mayday', 'Your mayday when you eject in the air, and the answer to it.'],
+  ['mud', 'Mud', 'You report an enemy ground radar targeting you.'],
+  ['singer', 'Singer', 'You report a radar-guided missile launched at you from the surface.'],
+  ['mine', 'My side of the radio', 'Speaks your own lines, such as the check-in and your reports. Without it you only hear the answers.'],
+  ['sunrise', 'Sunrise', 'Said when the controller comes on station.'],
+  ['sunset', 'Sunset', 'Said when the controller leaves: voice stopped, scope closed or mission over.'],
 ];
+
+const SOUND_HELP: Record<string, string> = {
+  volume: 'How loud the radio is.',
+  hiss: 'The hiss of an open radio channel under each call.',
+  cabin: 'The drone of the AWACS cabin behind the controller.',
+  chatter: 'Muffled voices of the other controllers in the background.',
+  click: 'The click as the transmit key is pressed and released.',
+};
 
 /** You and the tower get voices that are clearly not the controller's, or each other's. */
 function speakerOf(kind: Kind, controller: string) {
@@ -223,15 +232,17 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
   // Typed fields take defaultValue: a bound value is written back on every update from the game, over what you type.
   const range = (key: keyof Levels, label: string) => (
     <label class="field">
-      <span class="field-label">
+      <span class="field-label" title={SOUND_HELP[key]}>
         {label} <span class="num">{levels[key]}</span>
       </span>
       <input type="range" min="0" max="100" value={levels[key]} onInput={(e) => setLevels({ ...levels, [key]: Number(e.currentTarget.value) })} />
     </label>
   );
-  const minutes = (key: 'minutes' | 'spread', label: string, min: number) => (
+  const minutes = (key: 'minutes' | 'spread', label: string, min: number, help: string) => (
     <label class="field">
-      <span class="field-label">{label}</span>
+      <span class="field-label" title={help}>
+        {label}
+      </span>
       <input
         class="input"
         type="number"
@@ -250,9 +261,11 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
     </label>
   );
   // A distance in miles; anything else typed is put back to what it was.
-  const distance = (label: string, value: number, min: number, max: number, unused: boolean, set: (miles: number) => void) => (
+  const distance = (label: string, help: string, value: number, min: number, max: number, unused: boolean, set: (miles: number) => void) => (
     <label class="field">
-      <span class="field-label">{label}</span>
+      <span class="field-label" title={help}>
+        {label}
+      </span>
       <input
         class="input"
         type="number"
@@ -270,8 +283,8 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
       />
     </label>
   );
-  const check = (label: string, checked: boolean, set: (checked: boolean) => void) => (
-    <label class="checkbox">
+  const check = (label: string, help: string, checked: boolean, set: (checked: boolean) => void) => (
+    <label class="checkbox" title={help}>
       <input type="checkbox" checked={checked} onChange={(e) => set(e.currentTarget.checked)} /> {label}
     </label>
   );
@@ -297,7 +310,7 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
         </div>
         <div class="modal-body">
           <div class="field">
-            <label class="field-label" for="voice-pick">
+            <label class="field-label" for="voice-pick" title="Who the controller sounds like. You and the tower get other voices.">
               Voice
             </label>
             <div class="pick">
@@ -314,34 +327,34 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
               {problem || (token ? 'Plays a radio check in this voice.' : 'Connect to the game to try the voices.')}
             </span>
           </div>
-          {check('Sound more urgent on urgent calls', urgency, setUrgency)}
+          {check('Sound more urgent on urgent calls', 'Threat, missile and merged calls are spoken faster and with more energy. Off, every call sounds calm.', urgency, setUrgency)}
           <label class="field">
-            <span class="field-label">Your callsign</span>
+            <span class="field-label" title="How the controller addresses you.">Your callsign</span>
             <input class="input" defaultValue={you} maxLength={30} onChange={(e) => setYou((e.currentTarget.value = e.currentTarget.value.trim() || 'Viper one one'))} />
           </label>
           <label class="field">
-            <span class="field-label">AWACS callsign</span>
+            <span class="field-label" title="What the controller calls itself.">AWACS callsign</span>
             <input class="input" defaultValue={us} maxLength={30} onChange={(e) => setUs((e.currentTarget.value = e.currentTarget.value.trim() || 'Magic'))} />
           </label>
 
           <h3 class="panel-title">Calls</h3>
-          <div class="checks">{CALLS.map(([kind, label]) => check(label, !off.includes(kind), (made) => setOff(made ? off.filter((k) => k !== kind) : [...off, kind])))}
-            {check('Ground picture', ground, setGround)}
-            {check('Tripwire', tripwire.on, (made) => setTripwire({ ...tripwire, on: made }))}
+          <div class="checks">{CALLS.map(([kind, label, help]) => check(label, help, !off.includes(kind), (made) => setOff(made ? off.filter((k) => k !== kind) : [...off, kind])))}
+            {check('Ground picture', 'With each picture, also the groups of hostile ground units on your map.', ground, setGround)}
+            {check('Tripwire', 'An early warning when a hostile group crosses the tripwire distance.', tripwire.on, (made) => setTripwire({ ...tripwire, on: made }))}
           </div>
           <div class="interval">
-            {minutes('minutes', 'Picture every (min)', 1)}
-            {minutes('spread', 'Give or take (min)', 0)}
+            {minutes('minutes', 'Picture every (min)', 1, 'How often the picture is repeated.')}
+            {minutes('spread', 'Give or take (min)', 0, 'How much earlier or later the next picture may come, by chance.')}
           </div>
 
           <div class="interval">
-            {distance('Threat distance (nm)', threat, 2, 200, off.includes('threat'), setThreat)}
-            {distance('Merged distance (nm)', merge, 1, 20, off.includes('merged'), setMerge)}
+            {distance('Threat distance (nm)', 'A hostile group this close to you is called as a threat.', threat, 2, 200, off.includes('threat'), setThreat)}
+            {distance('Merged distance (nm)', 'A hostile group this close to you is called as merged.', merge, 1, 20, off.includes('merged'), setMerge)}
           </div>
-          {distance('Tripwire distance (nm)', tripwire.miles, 2, 200, !tripwire.on, (miles) => setTripwire({ ...tripwire, miles }))}
+          {distance('Tripwire distance (nm)', 'A hostile group crossing this distance from you is called once.', tripwire.miles, 2, 200, !tripwire.on, (miles) => setTripwire({ ...tripwire, miles }))}
 
           <label class="field">
-            <span class="field-label">Bingo fuel (%)</span>
+            <span class="field-label" title="The fuel left at which you report bingo: time to go home.">Bingo fuel (%)</span>
             <input
               class="input"
               type="number"

@@ -28,7 +28,7 @@ export function Share({ token, eyes }: { token: string; eyes: Record<string, Poi
   return (
     <>
       <div class="share">
-        <label class="checkbox">
+        <label class="checkbox" title="Show the scope on a phone or tablet in your home network, view only.">
           <input type="checkbox" checked={!!shared.url} disabled={!token} onChange={(e) => void ask(e.currentTarget.checked)} /> Share with phones
         </label>
         <button class="btn btn-sm btn-outline" popovertarget="share-code" disabled={!shared.url && !shared.error} onClick={() => void ask(null)}>

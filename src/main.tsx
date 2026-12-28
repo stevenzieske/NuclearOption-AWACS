@@ -16,13 +16,13 @@ const RANGES = [5, 10, 20, 40, 80];
 type Tab = 'scope' | 'tracks' | 'display';
 const TABS: [Tab, string][] = [['scope', 'Scope'], ['tracks', 'Tracks'], ['display', 'Display']];
 const VECTORS = [0, 15, 30, 60];
-const SHOW: [keyof Show, string][] = [
-  ['blocks', 'Data blocks'],
-  ['groups', 'Groups'],
-  ['rings', 'Range rings'],
-  ['neutral', 'Neutrals'],
-  ['ground', 'Ground units'],
-  ['buildings', 'Buildings'],
+const SHOW: [keyof Show, string, string][] = [
+  ['blocks', 'Data blocks', 'Number, altitude and speed beside each aircraft, missile and ship.'],
+  ['groups', 'Groups', 'Brackets around aircraft flying together.'],
+  ['rings', 'Range rings', 'Distance circles with their bearings around the bullseye, or around you.'],
+  ['neutral', 'Neutrals', 'Show contacts that belong to neither side.'],
+  ['ground', 'Ground units', 'Show vehicles on the ground.'],
+  ['buildings', 'Buildings', 'Show buildings.'],
 ];
 
 function App() {
@@ -313,12 +313,12 @@ function App() {
           <section class="card">
             <h2 class="panel-title">Display</h2>
             <div class="checks">
-              {SHOW.map(([key, label]) => (
-                <label class="checkbox">
+              {SHOW.map(([key, label, help]) => (
+                <label class="checkbox" title={help}>
                   <input type="checkbox" checked={show[key]} onChange={(e) => setShow({ ...show, [key]: e.currentTarget.checked })} /> {label}
                 </label>
               ))}
-              <label class="checkbox">
+              <label class="checkbox" title="Positions from a fixed reference point, the bullseye. Off, from your own aircraft.">
                 <input
                   type="checkbox"
                   checked={bulls}
@@ -329,12 +329,14 @@ function App() {
                 />{' '}
                 Bullseye
               </label>
-              <label class="checkbox">
+              <label class="checkbox" title="Kilometres, metres and km/h on the scope. The radio always uses nautical miles and feet.">
                 <input type="checkbox" checked={metric} onChange={(e) => setMetric(e.currentTarget.checked)} /> Metric units
               </label>
             </div>
             <div class="field">
-              <span class="field-label">Vector length</span>
+              <span class="field-label" title="The line ahead of a contact shows how far it flies in this time.">
+                Vector length
+              </span>
               <div class="segmented" role="group" aria-label="Vector length">
                 {VECTORS.map((seconds) => (
                   <button class="btn btn-sm btn-outline" aria-pressed={vector === seconds} onClick={() => setVector(seconds)}>
@@ -344,11 +346,13 @@ function App() {
               </div>
             </div>
             <label class="field">
-              <span class="field-label">Map brightness</span>
+              <span class="field-label" title="How strongly the game map shows behind the contacts.">
+                Map brightness
+              </span>
               <input type="range" min="0" max="1" step="0.05" value={brightness} onInput={(e) => setBrightness(Number(e.currentTarget.value))} />
             </label>
             {!SHARED && (
-              <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting && !!eye} disabled={!eye} onClick={() => (setSetting(!setting), setTab('scope'))}>
+              <button class="btn btn-sm btn-outline btn-block" title="Then click the scope where the bullseye should be. It is kept per map." aria-pressed={setting && !!eye} disabled={!eye} onClick={() => (setSetting(!setting), setTab('scope'))}>
                 {setting && eye ? 'Click the scope' : 'Set bullseye'}
               </button>
             )}
