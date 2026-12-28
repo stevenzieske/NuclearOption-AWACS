@@ -4,6 +4,7 @@ uv run python serve.py                    from the voice folder; reads the token
 python3 serve.py --check                  needs nothing: tests the server with a tone in place of the model
 
 POST /<token> with JSON {"text", "voice", "kind"} answers with a WAV.
+With {"share": true|false|null} it switches the scope for phones on or off, or says whether it is (share.py).
 With {"watch": <id>, "sound": <WAV in base64>} it keeps the connection open and plays that sound once the
 caller is gone (a closed tab can play nothing), unless {"release": <id>} came first.
 """
@@ -26,7 +27,13 @@ def play(sound):
     print(f"goodbye played, ffplay ended with {done.returncode}", flush=True)
 
 
-def handler(token, speak, port, play=play):
+def share(on, token):
+    from share import switch  # which imports from this module
+
+    return switch(on, token)
+
+
+def handler(token, speak, port, play=play, share=share):
     lock = threading.Lock()  # one sentence at a time through the model
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
     watching = [None]  # the id of the one page whose leaving is announced
@@ -58,6 +65,10 @@ def handler(token, speak, port, play=play):
                     if watching[0] == str(ask["release"]):
                         watching[0] = None
                     return self.answer(204)
+                if "share" in ask:
+                    if ask["share"] not in (True, False, None):
+                        return self.answer(400)
+                    return self.answer(200, json.dumps(share(ask["share"], token)).encode(), "application/json")
                 if "watch" in ask:
                     return self.watch(str(ask["watch"]), base64.b64decode(str(ask["sound"]), validate=True))
                 text, voice, kind = str(ask["text"]), str(ask["voice"]), str(ask["kind"])
@@ -129,9 +140,9 @@ def pocket():
     return speak
 
 
-def serve(token, speak, port=PORT, play=play):
+def serve(token, speak, port=PORT, play=play, share=share):
     server = ThreadingHTTPServer(("127.0.0.1", port), None)
-    server.RequestHandlerClass = handler(token, speak, server.server_port, play)
+    server.RequestHandlerClass = handler(token, speak, server.server_port, play, share)
     return server
 
 
@@ -145,7 +156,8 @@ def check():
         return tone
 
     played, heard = [], threading.Event()
-    server = serve("secret", speak, 0, lambda sound: (played.append(sound), heard.set()))
+    asked = []
+    server = serve("secret", speak, 0, lambda sound: (played.append(sound), heard.set()), lambda on, token: (asked.append((on, token)), {"url": "u"})[1])
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}/"
 
@@ -164,6 +176,9 @@ def check():
     assert post(body={"text": "Hi", "voice": "someone", "kind": "x"})[0] == 400
     assert post(body={"text": "x" * 700, "voice": "eve", "kind": "x"})[0] == 400
     assert post(body=[1])[0] == 400
+    assert post(body={"share": True}) == (200, b'{"url": "u"}') and post(body={"share": None})[0] == 200
+    assert post(path="wrong", body={"share": True})[0] == 403 and post(body={"share": "yes"})[0] == 400
+    assert asked == [(True, "secret"), (None, "secret")]
     # Nesting too deep to read is a bad request, not a crash.
     assert post(body=b"[" * 100_000)[0] == 400
     def watch(page):

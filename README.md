@@ -87,6 +87,12 @@ The start script runs the voice service for as long as the game runs, writes the
 4. Press **Start voice** on the scope.
 5. To skip that click from now on, let this one page play sound. In Firefox: click the permissions icon left of the address and set **Autoplay** to **Allow Audio and Video**. Your general autoplay setting can stay as it is.
 
+## Phone or tablet
+
+Tick **Share with phones** under Display on the scope and scan the QR code with a device in the same network; the **QR code** button shows it again. The device gets a view-only scope; the voice stays on the computer. A new code is made each time sharing is switched on, and sharing ends with the game.
+
+If the page does not load, your firewall blocks TCP port 42682. With `ufw`, allow your own network, for example `sudo ufw allow from 192.168.1.0/24 to any port 42682 proto tcp`. Windows asks once whether to allow Python. The connection is plain HTTP, so use it in your own network only.
+
 ## Using the scope
 
 - Click a track to hook it, drag to pan, scroll to zoom.

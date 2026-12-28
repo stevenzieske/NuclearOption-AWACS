@@ -1,6 +1,7 @@
 """The scope on a phone or tablet in the home network: the built page, and the mod's stream passed on. View only.
 
-uv run python share.py       from the voice folder, after `pnpm build`; prints the address to open
+The switch "Share with phones" on the scope starts it, inside the voice service (serve.py).
+uv run python share.py       by hand instead, from the voice folder; prints the address to open
 python3 share.py --check     needs nothing: tries the server against a stand-in for the mod
 
 The mod is not touched: it stays on 127.0.0.1, and this is one of its readers. PLAN.md, "Phone and tablet".
@@ -26,19 +27,31 @@ class Relay:
         self.token, self.port = token, port
         self.lock = threading.Lock()
         self.kept, self.viewers, self.up = {}, set(), False
+        self.mod, self.stopped = None, threading.Event()
+
+    def stop(self):
+        self.stopped.set()
+        if self.mod:
+            try:
+                self.mod.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
 
     def run(self):
-        while True:
+        while not self.stopped.is_set():
             try:
                 self.read()
             except OSError:
                 pass
             with self.lock:
                 self.up, self.kept, self.viewers = False, {}, set()
-            time.sleep(1)
+            self.stopped.wait(1)
 
     def read(self):
         with socket.create_connection(("127.0.0.1", self.port), timeout=5) as mod:
+            self.mod = mod
+            if self.stopped.is_set():
+                return
             mod.sendall(f"GET /{self.token} HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\nOrigin: null\r\n\r\n".encode())
             stream = mod.makefile("rb")
             if b" 200 " not in stream.readline():
@@ -211,6 +224,43 @@ def address():
             return None
 
 
+def qr(url):
+    """The address as a QR code, to show in a page without building markup from it."""
+    import segno
+
+    return segno.make(url).svg_data_uri(scale=6, border=4, light="#fff")
+
+
+shared, switching = None, threading.Lock()
+
+
+def switch(on, token, home=None, port=PORT, mod_port=MOD_PORT, page=PAGE):
+    """Sharing on or off; None only asks. {} when off, the address and its code when on, or why it cannot."""
+    global shared
+    with switching:
+        if on is False and shared:
+            server, relay, _ = shared
+            relay.stop()
+            server.shutdown()
+            server.server_close()
+            shared = None
+        if on and not shared:
+            home = home or address()
+            if not home or not near(home):
+                return {"error": "No home network found."}
+            if not page.is_file():
+                return {"error": "No built page: run pnpm build."}
+            pair, relay = secrets.token_hex(24), Relay(token, mod_port)
+            try:
+                server = Server((home, port), handler(pair, relay, page))
+            except OSError:
+                return {"error": f"Port {port} is taken. Is share.py still running?"}
+            for run in (relay.run, server.serve_forever):
+                threading.Thread(target=run, daemon=True).start()
+            shared = server, relay, f"http://{home}:{server.server_port}/#{pair}"
+        return {"url": shared[2], "qr": qr(shared[2])} if shared else {}
+
+
 def check():
     frames = b'event: map\ndata: "m"\n\nevent: state\ndata: 1\n\n'
     send = queue.Queue()
@@ -279,6 +329,18 @@ def check():
         assert get("/events/pair").status == 503  # full
         send.put(b"event: state\ndata: 2\n\n")
         assert viewers[1].read(len(frames) + 22) == frames + b"event: state\ndata: 2\n\n"
+        # The switch on the scope: on gives the address and its code, off closes the port.
+        global qr
+        qr = lambda url: "code of " + url
+        assert switch(None, "modtoken") == {}
+        on = switch(True, "modtoken", home="127.0.0.1", port=0, mod_port=mod.getsockname()[1], page=page)
+        assert on["url"].startswith("http://127.0.0.1:") and len(on["url"].split("#")[1]) == 48 and on["qr"] == "code of " + on["url"]
+        assert switch(True, "modtoken") == on == switch(None, "modtoken")
+        opened = int(on["url"].split(":")[2].split("/")[0])
+        assert switch(False, "modtoken") == {} == switch(None, "modtoken")
+        with socket.socket() as line:
+            assert line.connect_ex(("127.0.0.1", opened)) != 0, "the port stayed open"
+        assert "error" in switch(True, "modtoken", home="8.8.8.8", page=page)
         send.put(None)  # the game ends: the viewers are let go, and told there is no game
         assert viewers[2].read().endswith(b"data: 2\n\n")
         assert get("/events/pair").status == 503

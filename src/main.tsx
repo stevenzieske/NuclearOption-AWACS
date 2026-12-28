@@ -6,6 +6,7 @@ import './app.css';
 import { connect, parseRecording, safeMap, type Event } from './link.ts';
 import { altitude, aspect, braa, degrees, distance, newPicture, speed, step, type MapPicture, type Picture, type Point, type Track } from './scope.ts';
 import { Scope, shows, type Show, type View } from './Scope.tsx';
+import { Share } from './share.tsx';
 import { useStored } from './stored.ts';
 import { Voice } from './voice.tsx';
 
@@ -329,6 +330,7 @@ function App() {
             <button class="btn btn-sm btn-outline btn-block" aria-pressed={setting && !!eye} disabled={!eye} onClick={() => setSetting(!setting)}>
               {setting && eye ? 'Click the scope' : 'Set bullseye'}
             </button>
+            {!SHARED && <Share token={token} />}
           </section>
         </aside>
       </div>
