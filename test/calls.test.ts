@@ -462,3 +462,18 @@ test('a tower or departure line still waiting when you have landed, or taken off
   for (const departing of ['taxi', 'takeoff'] as const) assert.equal(line(departing, 300), null);
   assert.match(line('parked', 2)!, /welcome back/);
 });
+
+test('declare on a ground target tells how far to stay from the air defence it belongs to', () => {
+  const unit = (id: number, z: number, more: Partial<Unit> = {}) => foe({ id, z: z * NM, alt: 0, kind: 'vehicle', name: `U${id}`, ...more });
+  const declare = (units: Unit[], rest: Partial<Snapshot> = {}) => at(snap(0, units, rest), { kind: 'declare', ids: [2], step: 'asked' });
+  const launcher = (z: number) => unit(3, z, { reach: 15 * NM });
+  // A launcher itself, and a radar beside it: half a mile on, so that much is added.
+  assert.match(declare([unit(2, 40, { reach: 15 * NM })])!, /, stay outside fifteen miles\.$/);
+  assert.match(declare([unit(2, 40), launcher(39.5)])!, /, stay outside sixteen miles\.$/);
+  // Guns, a site too far off, a destroyed one and a jammed scope give none.
+  assert.doesNotMatch(declare([unit(2, 40, { reach: 1500 })])!, /stay outside/);
+  assert.doesNotMatch(declare([unit(2, 40), launcher(36)])!, /stay outside/);
+  assert.doesNotMatch(declare([unit(2, 40), launcher(39.5)], { jam: 1 })!, /stay outside/);
+  const gone_ = step(step(newPicture(), snap(0, [unit(2, 40), launcher(39.5)])), snap(1, [unit(2, 40)]));
+  assert.doesNotMatch(say({ kind: 'declare', ids: [2], step: 'asked' }, gone_, setup)!, /stay outside/);
+});

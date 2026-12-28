@@ -137,7 +137,7 @@ You report these yourself, and the controller answers:
 | Key in the game | Button under Controller | Answer |
 |---|---|---|
 | F6 | Bogey dope | the nearest hostile group from you |
-| F7 | Declare | your selected target (up to three): whose, what type, where, heading and speed; while jammed only whose and what |
+| F7 | Declare | your selected target (up to three): whose, what type, where, heading and speed, and for a ground target at an air defence how far to stay away; while jammed only whose and what |
 | F8 | Picture | the overview of the hostile groups |
 
 Start the voice first. There is no answer before your check-in. Change the keys in `<game>/BepInEx/config/de.stevenzieske.nuclearoption.awacs.cfg`; for a gamepad, map a button to the key in Steam Input.

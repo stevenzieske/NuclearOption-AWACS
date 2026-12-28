@@ -47,6 +47,8 @@ const GUIDANCE: Record<string, string> = { IR: 'Heat seeker', ARH: 'Active radar
 const AIRBORNE = 15;
 // shortcut: air defences reaching less than this are left out as guns, not missiles; set it from a flight that shows the real values.
 const SAM_REACH = 4000;
+// shortcut: miles within which a radar and its launchers count as one site; set it from a flight.
+const SITE = 3;
 
 export const newMemory = (mission = 0): Memory => ({ mission, time: 0, started: false, pictured: 0, roll: 0, known: new Set(), threats: new Set(), merged: new Set(), tripped: new Set(), missiles: new Set(), shots: new Map(), fired: [], firedAt: 0, hits: new Map(), splashed: new Set(), sams: new Set(), greeted: null, checked: null, tower: null, grounded: false, gearWasUp: false, landed: null, mayday: null, bingo: null, armed: null, mud: new Map(), singers: new Set() });
 
@@ -104,6 +106,18 @@ function release(picture: Picture, t: Track): string {
 
 const gone = (picture: Picture, id: number) => picture.tracks.get(id)?.removedAt !== undefined || !picture.tracks.has(id);
 
+/** Miles to stay away from a ground target: what the air defences at it reach, counted from the target. A radar
+ * does not shoot, its launchers beside it do. */
+function keepOut(picture: Picture, target: Track): number {
+  let out = 0;
+  for (const t of picture.tracks.values()) {
+    if (t.side !== 'hostile' || t.removedAt !== undefined || (t.reach ?? 0) < SAM_REACH) continue;
+    const apart = miles(target, t);
+    if (apart <= SITE) out = Math.max(out, Math.ceil(apart + t.reach! / 1852 - 0.01));
+  }
+  return out;
+}
+
 /** A target you asked about: whose it is, what it is, and unless jammed where and how it goes. */
 function describe(picture: Picture, t: Track): string {
   const me = meOf(picture)!;
@@ -112,8 +126,9 @@ function describe(picture: Picture, t: Track): string {
   const flies = isAir(t) || t.kind === 'missile';
   const moving = t.heading !== undefined && (t.speed ?? 0) > 5;
   const turn = flies && moving ? `, ${aspect(t.heading!, t, me)}` : '';
+  const out = t.side === 'hostile' && !flies ? keepOut(picture, t) : 0;
   const way = moving ? `, heading ${heading(t.heading!)}, speed ${number(Math.round((t.speed! * 3600) / 18520) * 10)}` : '';
-  return `${what}, bra ${position(me, t)}${flies ? `, ${height(t.alt)}` : ''}${turn}${way}${t.lost ? ', last known' : ''}`;
+  return `${what}, bra ${position(me, t)}${flies ? `, ${height(t.alt)}` : ''}${turn}${way}${t.lost ? ', last known' : ''}${out ? `, stay outside ${number(out)} miles` : ''}`;
 }
 
 /** Where a group is: from the bullseye, or bra from you with altitude and aspect. */
@@ -542,7 +557,7 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
       const far = Math.hypot(t.x - me.x, t.z - me.z);
       if (far > t.reach! * 1.1 + 1000) memory.sams.delete(t.id);
       else if (far <= t.reach! && !memory.sams.has(t.id)) {
-        const known = [...memory.sams].some((id) => picture.tracks.has(id) && miles(t, picture.tracks.get(id)!) <= 3);
+        const known = [...memory.sams].some((id) => picture.tracks.has(id) && miles(t, picture.tracks.get(id)!) <= SITE);
         if (!known) calls.push({ kind: 'sam', ids: [t.id] });
         memory.sams.add(t.id);
       }

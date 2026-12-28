@@ -65,7 +65,7 @@ Brevity after the public multi-service brevity codes (ATP 1-02.1). Check wording
 |---|---|
 | `PICTURE` | at mission start and again every N minutes ± M, drawn at random (default 5 ± 1): groups from bullseye, or BRAA from you with the bullseye off |
 | `BOGEY DOPE` | on request: BRAA of the nearest group from you |
-| `DECLARE` | on request for your selected targets in game, up to three: side, type, BRA, altitude, aspect, heading, speed |
+| `DECLARE` | on request for your selected targets in game, up to three: side, type, BRA, altitude, aspect, heading, speed; for a ground target, the distance to stay outside of any air defence (reach 4 km or more) within 3 nm of it, so a radar stands for its launchers |
 | `THREAT` | a hostile group comes inside the threat distance (15 nm, set from 2 to 200) and you are not yet engaging it |
 | `NEW GROUP` / `POP-UP` | new track; pop-up when it appears close |
 | `TRIPWIRE` | a hostile group crosses your own line, 2 to 200 nm from you, off by default; once per group (wording not checked against the manual) |
