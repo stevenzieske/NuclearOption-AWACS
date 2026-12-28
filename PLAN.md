@@ -65,7 +65,7 @@ Brevity after the public multi-service brevity codes (ATP 1-02.1). Check wording
 |---|---|
 | `PICTURE` | at mission start and again every N minutes ± M, drawn at random (default 5 ± 1): groups from bullseye, or BRAA from you with the bullseye off |
 | `BOGEY DOPE` | on request: BRAA of the nearest group from you |
-| `DECLARE` | on request for your selected target in game: hostile, friendly, neutral or mixed |
+| `DECLARE` | on request for your selected targets in game, up to three: side, type, BRA, altitude, aspect, heading, speed |
 | `THREAT` | a hostile group comes inside the threat distance (15 nm, set from 2 to 200) and you are not yet engaging it |
 | `NEW GROUP` / `POP-UP` | new track; pop-up when it appears close |
 | `TRIPWIRE` | a hostile group crosses your own line, 2 to 200 nm from you, off by default; once per group (wording not checked against the manual) |
@@ -77,6 +77,7 @@ Example: "Viper one one, Magic, threat, group BRAA two seven zero, fifteen, eigh
 Rules:
 
 - Small talk (check-in, tower, replies, splash) varies in wording, greetings by the clock; tactical calls, clearances and brevity words stay fixed. A setting, on by default.
+- A queued call expires (15 to 60 s by kind, in mission time), and a weapon call is dropped once the weapon is gone. Landing calls need an approach: within 5 nm, under 600 m, lined up with a runway, or all but on the base.
 - Grouping: contacts within 3 nm are one group.
 - Priority queue: `THREAT` interrupts, the rest wait. A call is rebuilt from current data right before it is spoken, and dropped if it is no longer true.
 - No repeats: per group, a new call only on a real change or after a set time.

@@ -50,6 +50,9 @@ const ASKS: [Ask, string, string][] = [
   ['picture', 'Picture', 'Ask for the overview of the hostile groups. F8 in the game.'],
 ];
 
+// When each came up, so that one that waited too long is left unsaid.
+const stamped = (calls: Call[], at: number) => calls.map((call) => ({ ...call, at }));
+
 /** You and the tower get voices that are clearly not the controller's, or each other's. */
 function speakerOf(kind: Kind, controller: string) {
   const female = controller === 'mary' || controller === 'eve';
@@ -109,7 +112,7 @@ export function Voice({ picture, request, feed, bullseye, hold, token }: { pictu
         buffer = await context.decodeAudioData(await reply.arrayBuffer());
         if (signal.aborted) return;
         // Jammed while the voice was being made: the words may tell what the scope no longer does, so make them again.
-        if (picture.jam > 0 || now.current.picture.jam === 0 || ['declare', 'test', 'weapon', 'splash', 'mine', 'tower', 'bingo', 'winchester', 'mud', 'singer', 'sunrise', 'sunset'].includes(call.kind)) {
+        if (picture.jam > 0 || now.current.picture.jam === 0 || ['test', 'weapon', 'splash', 'mine', 'tower', 'bingo', 'winchester', 'mud', 'singer', 'sunrise', 'sunset'].includes(call.kind)) {
           text = words;
           levels = now.current.levels;
           break;
@@ -205,13 +208,13 @@ export function Voice({ picture, request, feed, bullseye, hold, token }: { pictu
     };
   }, [onStation, token, voice, JSON.stringify(levels), setup.us, setup.off?.includes('sunset')]);
   useEffect(() => {
-    if (on && picture.mission) queue.current!.add(watch(memory.current, picture, setup));
+    if (on && picture.mission) queue.current!.add(stamped(watch(memory.current, picture, setup), picture.time));
   }, [picture, on]);
   const request_ = (what: Ask) => {
     if (!on) return;
     const calls = ask(memory.current, now.current.picture, now.current.setup, what);
     setProblem(calls.length ? '' : 'No answer before you are spawned and checked in.');
-    queue.current!.add(calls);
+    queue.current!.add(stamped(calls, now.current.picture.time));
   };
   // A key in the game.
   useEffect(() => {
@@ -220,7 +223,7 @@ export function Voice({ picture, request, feed, bullseye, hold, token }: { pictu
   // Positions stop being told the moment the jamming starts.
   const jammed = picture.jam > 0;
   useEffect(() => {
-    if (jammed) queue.current!.cut((call) => !['declare', 'missile', 'test', 'weapon', 'splash', 'mine', 'tower', 'bingo', 'winchester', 'mayday', 'mud', 'singer', 'sunrise', 'sunset'].includes(call.kind));
+    if (jammed) queue.current!.cut((call) => !['missile', 'test', 'weapon', 'splash', 'mine', 'tower', 'bingo', 'winchester', 'mayday', 'mud', 'singer', 'sunrise', 'sunset'].includes(call.kind));
   }, [jammed]);
   useEffect(() => () => (queue.current!.clear(), trial.current!.clear()), []);
 

@@ -112,7 +112,7 @@ The scope speaks through a small service on your computer (Pocket TTS, on the CP
 |---|---|
 | Sunrise, sunset | the controller comes on; you stop the voice, close the scope or the mission ends |
 | Radio check, check-in | you spawn; you take off |
-| Tower and handoffs | taxi, takeoff and landing at your side's airbases |
+| Tower and handoffs | taxi, takeoff and landing at your side's airbases; the landing calls only on an approach (low, near and lined up with a runway) |
 | Picture | after the check-in, then regularly |
 | New and pop-up group, faded | a hostile group appears or is lost |
 | Tripwire | a hostile group crosses the distance you set; off until ticked |
@@ -137,7 +137,7 @@ You report these yourself, and the controller answers:
 | Key in the game | Button under Controller | Answer |
 |---|---|---|
 | F6 | Bogey dope | the nearest hostile group from you |
-| F7 | Declare | whether your selected target is hostile, friendly or neutral |
+| F7 | Declare | your selected target (up to three): whose, what type, where, heading and speed; while jammed only whose and what |
 | F8 | Picture | the overview of the hostile groups |
 
 Start the voice first. There is no answer before your check-in. Change the keys in `<game>/BepInEx/config/de.stevenzieske.nuclearoption.awacs.cfg`; for a gamepad, map a button to the key in Steam Input.
@@ -149,7 +149,8 @@ Start the voice first. There is no answer before your check-in. Change the keys 
 - Calls are queued and never talk over each other; a missile or threat cuts off a lesser one.
 - While the game is paused the voice stops, and continues afterwards.
 - With **Bullseye** unticked it says nothing until you are spawned.
-- Lowering the gear near your base tells the tower you are coming home.
+- Lowering the gear on an approach to your base tells the tower you are coming home.
+- A call that waited too long for its turn is left unsaid.
 - You and the tower have voices of their own.
 
 ### Settings

@@ -7,7 +7,8 @@ export type Kind = 'missile' | 'threat' | 'merged' | 'tripwire' | 'bogey' | 'dec
 export type Step = 'radio' | 'up' | 'taxi' | 'takeoff' | 'handoff' | 'rtb' | 'inbound' | 'parked' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer' | Ask | 'asked';
 /** What you can ask the controller for. */
 export type Ask = 'bogey' | 'declare' | 'picture';
-export type Call = { kind: Kind; ids: number[]; step?: Step };
+/** at: mission time it came up, for the calls that go out of date while they wait. */
+export type Call = { kind: Kind; ids: number[]; step?: Step; at?: number };
 /** bullseye null: every position is bra from you. off: calls not to make. every: the picture again after minutes ± spread.
  * checkin: a radio check when you spawn and the check-in once airborne, before any picture; 'mine' is your side of it.
  * tower: taxi, takeoff and landing at your side's airbases, and the handoffs to and from the controller.
@@ -48,6 +49,9 @@ const AIRBORNE = 15;
 const SAM_REACH = 4000;
 
 export const newMemory = (mission = 0): Memory => ({ mission, time: 0, started: false, pictured: 0, roll: 0, known: new Set(), threats: new Set(), merged: new Set(), tripped: new Set(), missiles: new Set(), shots: new Map(), fired: [], firedAt: 0, hits: new Map(), splashed: new Set(), sams: new Set(), greeted: null, checked: null, tower: null, grounded: false, gearWasUp: false, landed: null, mayday: null, bingo: null, armed: null, mud: new Map(), singers: new Set() });
+
+/** Seconds a call may wait its turn before it no longer makes sense; those not named keep, or are checked against the picture. */
+const SHELF: Partial<Record<Kind, number>> = { weapon: 15, splash: 20, merged: 15, new: 30, faded: 30, tripwire: 30, sam: 30, bogey: 30, declare: 30, picture: 60, checkin: 60, tower: 60, mine: 60, bingo: 60, winchester: 60, mud: 20, singer: 15 };
 
 const DIGITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'niner'];
 const SMALL = [...DIGITS.slice(0, 9), 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
@@ -100,6 +104,18 @@ function release(picture: Picture, t: Track): string {
 
 const gone = (picture: Picture, id: number) => picture.tracks.get(id)?.removedAt !== undefined || !picture.tracks.has(id);
 
+/** A target you asked about: whose it is, what it is, and unless jammed where and how it goes. */
+function describe(picture: Picture, t: Track): string {
+  const me = meOf(picture)!;
+  const what = `${t.side === 'own' ? 'friendly' : t.side}, ${t.name}`;
+  if (picture.jam > 0) return what;
+  const flies = isAir(t) || t.kind === 'missile';
+  const moving = t.heading !== undefined && (t.speed ?? 0) > 5;
+  const turn = flies && moving ? `, ${aspect(t.heading!, t, me)}` : '';
+  const way = moving ? `, heading ${heading(t.heading!)}, speed ${number(Math.round((t.speed! * 3600) / 18520) * 10)}` : '';
+  return `${what}, bra ${position(me, t)}${flies ? `, ${height(t.alt)}` : ''}${turn}${way}${t.lost ? ', last known' : ''}`;
+}
+
 /** Where a group is: from the bullseye, or bra from you with altitude and aspect. */
 function where(picture: Picture, setup: Setup, t: Track, direct = false): string {
   const me = meOf(picture);
@@ -115,6 +131,21 @@ const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 const runwayName = (degrees: number) => digits(Math.round(degrees / 10) % 36 || 36, 2);
 
+/** About to land: low near your base and lined up with a runway ahead, or all but on it. */
+function approaching(picture: Picture) {
+  const me = meOf(picture)!;
+  const home = field(picture, 'landing');
+  if (!home) return false;
+  const agl = picture.agl ?? Infinity;
+  // All but over it: a helicopter comes from any side, and not every base has a runway.
+  if (agl <= 150 && (home.far <= 1.5 || (home.end && miles(me, home.end.start) <= 1.5))) return true;
+  if (picture.hdg === undefined || agl > 600) return false;
+  return home.ends.some(({ start, end }) => {
+    const off = (to: number) => Math.abs(((picture.hdg! - to + 540) % 360) - 180);
+    return miles(me, start) <= 5 && off(bearing(start, end)) <= 45 && off(bearing(me, start)) <= 45;
+  });
+}
+
 /** The airbase within reach of you, and of its runways the end you would use: the nearer one. */
 function field(picture: Picture, use: 'takeoff' | 'landing') {
   const me = meOf(picture);
@@ -129,7 +160,7 @@ function field(picture: Picture, use: 'takeoff' | 'landing') {
       return reversible ? [{ start, end }, { start: end, end: start }] : [{ start, end }];
     })
     .sort((a, b) => miles(me, a.start) - miles(me, b.start));
-  return { ...base, end: ends[0], runway: ends[0] && runwayName(bearing(ends[0].start, ends[0].end)) };
+  return { ...base, ends, end: ends[0], runway: ends[0] && runwayName(bearing(ends[0].start, ends[0].end)) };
 }
 
 /** On the runway and pointed along it. */
@@ -247,6 +278,7 @@ const greeting = (setup: Setup) => {
 export function say(call: Call, picture: Picture, setup: Setup): string | null {
   const me = meOf(picture);
   const open = `${setup.you}, ${setup.us},`;
+  if (call.at !== undefined && picture.time - call.at > (SHELF[call.kind] ?? Infinity)) return null;
   if (call.kind === 'test') return `${open} radio check, how do you read?`;
   // On and off station: the controller says so whatever else holds or jams it.
   if (call.kind === 'sunrise' || call.kind === 'sunset') return `All players, ${setup.us}, ${call.kind}.`;
@@ -260,9 +292,10 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
     return `${setup.you}! Missile!${how ? ` ${how}!` : ''}${t && !picture.jam ? ` ${capital(cardinal(bearing(me, t)))}!` : ''}`;
   }
   if (asked && call.kind === 'declare') {
-    const sides = new Set(call.ids.flatMap((id) => picture.tracks.get(id)?.side ?? []));
-    const [side] = sides;
-    return `${open} ${!sides.size ? 'unable, no target' : sides.size > 1 ? 'mixed' : side === 'own' ? 'friendly' : side}.`;
+    const found = call.ids.flatMap((id) => picture.tracks.get(id) ?? []).slice(0, 3);
+    if (!me || !found.length) return `${open} unable, no target.`;
+    if (found.length === 1) return `${open} ${describe(picture, found[0])}.`;
+    return `${open} ${number(found.length)} targets. ${found.map((t, i) => `Target ${number(i + 1)}, ${describe(picture, t)}.`).join(' ')}`;
   }
   if (call.kind === 'declare') {
     const t = picture.tracks.get(call.ids[0]);
@@ -270,7 +303,7 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
   }
   if (call.kind === 'weapon') {
     const t = picture.tracks.get(call.ids[0]);
-    return t?.weapon ? `${open} copy, ${release(picture, t)}${call.ids.length > 1 ? `, ${number(call.ids.length)}` : ''}.` : null;
+    return t?.weapon && !gone(picture, t.id) ? `${open} copy, ${release(picture, t)}${call.ids.length > 1 ? `, ${number(call.ids.length)}` : ''}.` : null;
   }
   if (call.kind === 'splash') {
     const splash = `splash ${number(call.ids.length)}`;
@@ -382,7 +415,7 @@ export function watch(memory: Memory, picture: Picture, setup: Setup, random = M
       if (setup.checkin && made('checkin')) say_('checkin', 'up'), (memory.started = false);
     }
     // Home again: the gear comes down near a base of yours. Gear up again is a go-around.
-    if (towered && up && picture.gear && memory.tower === null && memory.gearWasUp && field(picture, 'landing')) {
+    if (towered && up && picture.gear && memory.tower === null && memory.gearWasUp && approaching(picture)) {
       if (setup.checkin) say_('checkin', 'rtb');
       say_('tower', 'inbound');
       memory.tower = 'inbound';

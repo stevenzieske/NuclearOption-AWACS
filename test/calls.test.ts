@@ -400,16 +400,16 @@ test('you ask for bogey dope, picture or declare: your line, then the answer', (
   const heard = (what: Parameters<typeof ask>[3], picture = s, with_: Setup = setup) =>
     ask(newMemory(1), step(newPicture(), picture), with_, what).map((call) => at(picture, call, with_));
   assert.deepEqual(heard('bogey'), ['Magic, Viper one one, bogey dope.', 'Viper one one, Magic, group bra three six zero, forty, eight thousand, hostile.']);
-  assert.deepEqual(heard('declare'), ['Magic, Viper one one, declare.', 'Viper one one, Magic, hostile.']);
+  assert.deepEqual(heard('declare'), ['Magic, Viper one one, declare.', 'Viper one one, Magic, hostile, Me, bra three six zero, forty, eight thousand.']);
   assert.equal(heard('picture')[0], 'Magic, Viper one one, request picture.');
   assert.match(heard('picture')[1]!, /picture, one group/);
   // No target, or a mix of sides.
   assert.equal(heard('declare', snap(0, [foe()]))[1], 'Viper one one, Magic, unable, no target.');
   const mixed = snap(0, [foe(), { ...foe(), id: 3, side: 'neutral' }], { targets: [2, 3] });
-  assert.equal(heard('declare', mixed)[1], 'Viper one one, Magic, mixed.');
+  assert.match(heard('declare', mixed)[1]!, /two targets\. Target one, hostile, Me, .* Target two, neutral, Me, /);
   // Jammed: a side is no position, the rest is.
   const jam = snap(0, [foe()], { targets: [2], jam: 1 });
-  assert.equal(heard('declare', jam)[1], 'Viper one one, Magic, hostile.');
+  assert.equal(heard('declare', jam)[1], 'Viper one one, Magic, hostile, Me.');
   assert.equal(heard('bogey', jam)[1], 'Viper one one, Magic, unable, we are being jammed.');
   assert.equal(heard('picture', jam)[1], 'Viper one one, Magic, unable, we are being jammed.');
 });
@@ -420,4 +420,36 @@ test('a request gets no answer before the check-in or without an aircraft, and a
   const memory = newMemory(1);
   ask(memory, step(newPicture(), snap(500, [foe()])), setup, 'picture');
   assert.deepEqual([memory.started, memory.pictured], [true, 500]);
+});
+
+test('declare says what the target is, where it is and how it flies', () => {
+  const flying = (time: number) => snap(time, [foe({ name: 'Ifrit', z: 40 * NM - time * 250 })], { targets: [2] });
+  const picture = step(step(newPicture(), flying(0)), flying(2));
+  assert.equal(say({ kind: 'declare', ids: [2], step: 'asked' }, picture, setup), 'Viper one one, Magic, hostile, Ifrit, bra three six zero, forty, eight thousand, hot, heading one eight zero, speed four niner zero.');
+});
+
+test('the gear far out, high or pointed elsewhere brings no landing calls', () => {
+  const up = (time: number, z: number, hdg: number, agl: number, gear = true) => here(time, z, { gear, agl, hdg }, agl);
+  const tower_ = (z: number, hdg: number, agl: number) => fly([up(0, z, hdg, agl, false), up(1, z, hdg, agl)], tower).slice(1).flat().filter((c) => /Tower/.test(c!)).length;
+  assert.equal(tower_(16000, 180, 300), 0); // 7.5 miles out
+  assert.equal(tower_(8000, 180, 1500), 0); // far above an approach
+  assert.equal(tower_(8000, 90, 300), 0); // passing by
+  assert.equal(tower_(8000, 0, 300), 0); // leaving
+  assert.ok(tower_(8000, 180, 300) > 0);
+  assert.ok(tower_(2500, 90, 100) > 0); // close in and low, as a helicopter comes
+});
+
+test('a call that waited too long, or about a weapon that is gone, is dropped', () => {
+  const rifle = (removed: boolean) => {
+    const flying = snap(0, [{ ...me, id: 5, kind: 'missile', weapon: 'surface' }]);
+    const picture = step(newPicture(), flying);
+    return removed ? step(picture, snap(1, [])) : picture;
+  };
+  const call: Call = { kind: 'weapon', ids: [5], at: 0 };
+  assert.match(say(call, rifle(false), setup)!, /copy, rifle/);
+  assert.equal(say(call, rifle(true), setup), null);
+  const late = (kind: Call['kind'], time: number) => say({ kind, ids: [2], at: 0 }, step(newPicture(), snap(time, [foe()])), setup);
+  assert.equal(late('new', 31), null);
+  assert.match(late('new', 29)!, /new group/);
+  assert.equal(late('splash', 21), null);
 });
