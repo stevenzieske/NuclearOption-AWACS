@@ -145,7 +145,7 @@ You report these yourself, and the controller answers:
 
 ### Asking the controller
 
-| In the wheel, or a button under Controller | Answer |
+| In the wheel | Answer |
 |---|---|
 | Bogey dope | the nearest hostile group from you |
 | Declare | your selected target (up to three): whose, what type, where, heading and speed, and for a ground target at an air defence how far to stay away; while jammed only whose and what |

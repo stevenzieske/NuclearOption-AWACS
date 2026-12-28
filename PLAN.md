@@ -9,7 +9,7 @@ A live AWACS scope for [Nuclear Option](https://store.steampowered.com/app/21686
 3. Nothing the player cannot see in game (own sensors or datalink) is ever drawn or spoken.
 4. Everything runs on this PC. No cloud service.
 
-Not in the first version: voice input (you ask with buttons), a controller role for friends over LAN, commands to the game.
+Not in the first version: voice input (you ask with the wheel in the game), a controller role for friends over LAN, commands to the game.
 
 ## Architecture
 
@@ -88,7 +88,7 @@ Rules:
 - Numbers are written out the radio way before synthesis ("zero niner zero").
 - A settings menu: voice, volume, background sounds, callsigns, urgent delivery on or off, each type of call on or off, the picture interval.
 
-**Player requests** (built 2026-12-28, not yet tried in flight): `BOGEY DOPE`, `DECLARE` (your selected target in game) and `PICTURE`, by the wheel in the game or buttons on the scope. The mod sends an `ask` event on the stream; the scope speaks your line, then the answer. No answer before the check-in.
+**Player requests** (built 2026-12-28, not yet tried in flight): `BOGEY DOPE`, `DECLARE` (your selected target in game) and `PICTURE`, by the wheel in the game. The mod sends an `ask` event on the stream; the scope speaks your line, then the answer. No answer before the check-in.
 
 ## Ground attack and weapon calls
 

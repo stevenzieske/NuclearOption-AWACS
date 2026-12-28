@@ -56,15 +56,6 @@ const SOUND_HELP: Record<string, string> = {
   click: 'The click as the transmit key is pressed and released.',
 };
 
-// The same requests as in the wheel in the game.
-const ASKS: [Ask, string, string][] = [
-  ['bogey', 'Bogey dope', 'Ask where the nearest hostile group is.'],
-  ['declare', 'Declare', 'Ask what your selected target is.'],
-  ['picture', 'Picture', 'Ask for the overview of the hostile groups.'],
-  ['home', 'Vector home', 'Ask for the way to the nearest field your aircraft can land at.'],
-  ['again', 'Say again', 'Ask the controller to repeat the last line.'],
-];
-
 // When each came up, so that one that waited too long is left unsaid.
 const stamped = (calls: Call[], at: number) => calls.map((call) => ({ ...call, at }));
 
@@ -380,13 +371,6 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
       <button class="btn btn-sm btn-outline btn-block" popovertarget="voice-settings">
         Settings
       </button>
-      <div class="asks" role="group" aria-label="Ask the controller">
-        {ASKS.map(([what, label, help]) => (
-          <button class="btn btn-sm btn-outline" title={help} disabled={!on} onClick={() => request_(what)}>
-            {label}
-          </button>
-        ))}
-      </div>
       <p class="field-hint said" aria-live="polite">
         {problem || said || 'Nothing said yet.'}
       </p>

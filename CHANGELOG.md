@@ -29,7 +29,7 @@ Nothing has been released yet; this is what the first version holds.
 - Calls about the air picture: picture (repeated at a random interval you set), new and pop-up group, faded, threat, merged and tripwire (off by default).
 - Warnings and weapons: incoming missile with how it guides, weapon release, splash, air defences in reach, and ground groups (off by default).
 - Your own radio traffic: radio check, check-in, tower calls with handoffs (with their own wording for helicopters and other vertical lifters), and bingo, winchester, mayday, mud and singer reports, with the controller's answers.
-- You can ask for bogey dope, declare (type, position, heading and speed of your selected target, and how far to stay from its air defences) and picture, with the wheel in the game or a button on the scope.
+- You can ask for bogey dope, declare (type, position, heading and speed of your selected target, and how far to stay from its air defences) and picture, with the wheel in the game.
 - A wheel in the game, on a button you set there, to ask for calls and change the voice, calls and scope; and calls as text under the HUD's weapon boxes: the picture, and any other call chosen in the settings. Bearings are shown as figures.
 - Vector home, the way to the nearest field your aircraft can land at, and say again, the controller's last line once more.
 - Sunrise when the controller comes on station and sunset when it leaves.
