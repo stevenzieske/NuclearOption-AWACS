@@ -142,7 +142,8 @@ public class Plugin : BaseUnityPlugin
             agl = aircraft.radarAlt;
             hdg = aircraft.transform.eulerAngles.y;
             gear = aircraft.gearDeployed;
-            vtol = aircraft.GetAircraftParameters().verticalLanding;
+            // Rotors too: the game's flag is what its fixed-wing AI asks, and may be unset on a helicopter.
+            vtol = aircraft.GetAircraftParameters().verticalLanding || Kind(aircraft) == "heli";
             Listen(aircraft);
             if (!aircraft.HasEjected()) ejected = null;
             fuel = aircraft.GetFuelLevel();
@@ -256,6 +257,7 @@ public class Plugin : BaseUnityPlugin
         if (aircraft == flown) return;
         if (flown != null) flown.onRadarWarning -= Pinged;
         flown = aircraft;
+        Logger.LogInfo($"Flying {aircraft.definition.unitName}: vertical landing {aircraft.GetAircraftParameters().verticalLanding}, rotors {Kind(aircraft) == "heli"}");
         pings.Clear();
         flown.onRadarWarning += Pinged;
     }
