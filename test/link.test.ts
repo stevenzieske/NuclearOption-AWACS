@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { connect, parseRecording, safeMap } from '../src/link.ts';
+import { PAGE, readRequest } from '../src/remote.ts';
 
 test('a recording is one event a line; broken lines are skipped', () => {
   const found = parseRecording('{"at":5,"e":"state","d":null}\nnot json\n{"at":9,"e":"other","d":1}\n');
@@ -76,4 +77,11 @@ test('the bullseye from the share service is handed on', (t) => {
   connect('t', () => {}, () => {}, '/events/', (eyes) => got.push(eyes))();
   heard.get('bullseye')!({ data: '{"M":{"x":1,"z":2}}' });
   assert.deepEqual(got, [{ M: { x: 1, z: 2 } }]);
+});
+
+test('the game may ask for a call, or set something on this very page only', () => {
+  assert.equal(readRequest('declare'), 'declare');
+  const command = { page: PAGE, set: 'volume', value: 50 };
+  assert.deepEqual(readRequest(command), command);
+  for (const other of ['eject', { ...command, page: 'another' }, { page: PAGE, value: 1 }, null, 7]) assert.equal(readRequest(other), null);
 });

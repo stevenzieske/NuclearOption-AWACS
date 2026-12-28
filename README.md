@@ -142,6 +142,19 @@ You report these yourself, and the controller answers:
 
 Start the voice first. There is no answer before your check-in. Change the keys in `<game>/BepInEx/config/de.stevenzieske.nuclearoption.awacs.cfg`; for a gamepad, map a button to the key in Steam Input.
 
+### The wheel in the game
+
+In the game's **Settings → Controls**, click **AWACS menu** (bottom left) and press the key or button you want for it. Hold it, point with the mouse or stick at an entry and let go. A short tap keeps the wheel open; press again to choose.
+
+| Ring | Entries |
+|---|---|
+| Main | Bogey dope, Declare, Picture, Voice, Calls, Scope |
+| Voice | voice on or off, female or male, louder, quieter, urgent delivery, vary the small talk |
+| Calls | picture, threat and merged, tripwire, SAM, check-in, tower, ground picture |
+| Scope | zoom in and out, centre on me, bullseye, picture text |
+
+The last picture call also stands as text at the top right while the voice is on. Settings in the wheel need the scope page open and connected. The first start of the voice may need one click on the page. The button and the text can also be set in the mod's config file under `[Menu]`.
+
 ### How it behaves
 
 - It says only what the scope shows.

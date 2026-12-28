@@ -4,6 +4,7 @@ obj/
 *.token.txt
 *.log
 *.png
+!mod/icons.png
 node_modules/
 dist/
 voice/.venv/

@@ -11,5 +11,7 @@
   <ItemGroup>
     <Reference Include="$(GameDir)/NuclearOption_Data/Managed/*.dll" Exclude="$(GameDir)/NuclearOption_Data/Managed/mscorlib.dll;$(GameDir)/NuclearOption_Data/Managed/netstandard.dll;$(GameDir)/NuclearOption_Data/Managed/System*.dll" Private="false" />
     <Reference Include="$(GameDir)/BepInEx/core/BepInEx.dll" Private="false" />
+    <Reference Include="$(GameDir)/BepInEx/core/0Harmony.dll" Private="false" />
+    <EmbeddedResource Include="icons.png" LogicalName="icons.png" />
   </ItemGroup>
 </Project>

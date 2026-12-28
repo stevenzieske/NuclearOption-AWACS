@@ -57,6 +57,10 @@ Standard: APP-6 / MIL-STD-2525 air track symbols, the published NATO set. The ex
 
 General UI (top bar, settings, buttons, dialogs, status bar) follows the T-Rext design system, with light and dark theme. The scope stays dark in both. Extend the existing `MapSymbol` and `LiveMap` components, and sync changes back with the `design-system-sync` skill.
 
+## Wheel and picture text in the game
+
+Built 2026-12-28, not yet tried in flight. The mod draws its own wheel (bound to a key or button in the game's Controls settings) and the last picture call at the top right. Settings and call texts live in the page: the wheel sends commands on the stream (`ask` events, which phones never get), and the page reports its state and the picture text back by `POST` to the mod, with the same token, `Origin` and `Host` checks, at most 4 KB. The mod drops a page it has not heard for 12 s. The mod still changes nothing in the game beyond holding the view still while the wheel is open.
+
 ## Calls
 
 Brevity after the public multi-service brevity codes (ATP 1-02.1). Check wording and aspect limits against the current publication before writing the rules.

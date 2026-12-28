@@ -31,6 +31,8 @@ public class Plugin : BaseUnityPlugin
     private string lastError, keyError;
     // What you can ask the controller for, each with its key.
     private (ConfigEntry<KeyCode> key, string what)[] asks;
+    private Wheel wheel;
+    private string wheelError;
 
     private void Awake()
     {
@@ -40,6 +42,9 @@ public class Plugin : BaseUnityPlugin
             (Config.Bind("Requests", "Declare", KeyCode.F7, "Ask the controller to declare your selected target."), "declare"),
             (Config.Bind("Requests", "Picture", KeyCode.F8, "Ask the controller for the picture."), "picture"),
         };
+        wheel = new Wheel(Config, what => server?.Publish("ask", what));
+        try { Wheel.Patch(new HarmonyLib.Harmony(Info.Metadata.GUID)); }
+        catch (Exception e) { Logger.LogError("the wheel cannot hold the view still: " + e.Message); }
         try
         {
             server = new Server(Token());
@@ -72,6 +77,11 @@ public class Plugin : BaseUnityPlugin
     {
         if (server == null) return;
         // Every frame, or a press between two snapshots is missed.
+        try { Menu(); }
+        catch (Exception e)
+        {
+            if (e.ToString() != wheelError) Logger.LogError(wheelError = e.ToString());
+        }
         try { Requests(); }
         catch (Exception e)
         {
@@ -107,6 +117,23 @@ public class Plugin : BaseUnityPlugin
         {
             // A game update can break a read; say it once instead of twice a second.
             if (e.ToString() != lastError) Logger.LogError(lastError = e.ToString());
+        }
+    }
+
+    /// <summary>What the scope reported, and the wheel.</summary>
+    private void Menu()
+    {
+        while (server.TryTake(out var report)) wheel.Heard(report);
+        wheel.Update(!ReferenceEquals(side, null));
+    }
+
+    private void OnGUI()
+    {
+        if (server == null) return;
+        try { wheel.Draw(); }
+        catch (Exception e)
+        {
+            if (e.ToString() != wheelError) Logger.LogError(wheelError = e.ToString());
         }
     }
 

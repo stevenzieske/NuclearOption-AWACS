@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../mod/Server.cs" />
+    <Compile Include="../../mod/Dial.cs" />
   </ItemGroup>
 </Project>

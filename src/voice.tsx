@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ask, MERGE, newMemory, picker, say, THREAT, watch, type Ask, type Call, type Kind, type Setup } from './calls.ts';
 import { LEVELS, record, SOUNDS, transmit, type Levels } from './radio.ts';
+import { report, type Command } from './remote.ts';
 import type { Picture } from './scope.ts';
 import { speaker, retry } from './speaker.ts';
 import { useStored } from './stored.ts';
@@ -62,7 +63,7 @@ function speakerOf(kind: Kind, controller: string) {
 
 /** The controller: its settings menu and the calls it makes. */
 /** feed changes when the scope is cleared for another source: a recording, or live again. */
-export function Voice({ picture, request, feed, bullseye, hold, token }: { picture: Picture; request?: { what: Ask }; feed: number; bullseye: Setup['bullseye']; hold: boolean; token: string }) {
+export function Voice({ picture, request, command, live, beat, feed, bullseye, hold, token }: { picture: Picture; request?: { what: Ask }; command?: Command; live: boolean; beat: number; feed: number; bullseye: Setup['bullseye']; hold: boolean; token: string }) {
   const [on, setOn] = useState(false);
   const [wanted, setWanted] = useStored('awacs.on', false);
   const [voice, setVoice] = useStored('awacs.voice', 'mary');
@@ -81,6 +82,8 @@ export function Voice({ picture, request, feed, bullseye, hold, token }: { pictu
   const pick = useRef(picker()).current;
   const [problem, setProblem] = useState('');
   const [said, setSaid] = useState('');
+  // The last picture call, which the game shows as text.
+  const [told, setTold] = useState('');
   const memory = useRef(newMemory());
   const audio = useRef<AudioContext | null>(null);
   const last = useRef<AudioBuffer | null>(null);
@@ -120,6 +123,7 @@ export function Voice({ picture, request, feed, bullseye, hold, token }: { pictu
       }
       setProblem('');
       setSaid(text);
+      if (call.kind === 'picture') setTold(text);
       const other = last.current;
       last.current = buffer;
       await transmit(context, buffer, other, levels, signal);
@@ -148,6 +152,7 @@ export function Voice({ picture, request, feed, bullseye, hold, token }: { pictu
   const flying = useRef(0);
   useEffect(() => {
     memory.current = newMemory();
+    setTold('');
     if (flying.current) queue.current!.clear();
   }, [feed, picture.mission]);
   // One controller at a time: a scope opened later takes the radio, so two pages never talk over each other.
@@ -211,7 +216,7 @@ export function Voice({ picture, request, feed, bullseye, hold, token }: { pictu
     if (on && picture.mission) queue.current!.add(stamped(watch(memory.current, picture, setup), picture.time));
   }, [picture, on]);
   const request_ = (what: Ask) => {
-    if (!on) return;
+    if (!on) return setProblem('Start the voice first.');
     const calls = ask(memory.current, now.current.picture, now.current.setup, what);
     setProblem(calls.length ? '' : 'No answer before you are spawned and checked in.');
     queue.current!.add(stamped(calls, now.current.picture.time));
@@ -220,6 +225,31 @@ export function Voice({ picture, request, feed, bullseye, hold, token }: { pictu
   useEffect(() => {
     if (request) request_(request.what);
   }, [request]);
+  // What the wheel sets. Its values come from outside, so each is checked.
+  useEffect(() => {
+    if (!command) return;
+    const { set, value, kind } = command;
+    const flag = typeof value === 'boolean';
+    if (set === 'voiceOn' && flag && value !== on) {
+      if (!value) return toggle();
+      // Without a click on the page the browser may not let it play.
+      const context = (audio.current ??= new AudioContext());
+      void context.resume();
+      setTimeout(() => (context.state === 'running' ? toggle() : setProblem('Click the scope once, so it may play sound.')), 500);
+    } else if (set === 'voice' && VOICES.some(([id]) => id === value)) setVoice(value as string);
+    else if (set === 'volume' && typeof value === 'number') setLevels({ ...levels, volume: Math.min(100, Math.max(0, value)) });
+    else if (set === 'urgency' && flag) setUrgency(value);
+    else if (set === 'varied' && flag) setVaried(value);
+    else if (set === 'ground' && flag) setGround(value);
+    else if (set === 'tripwire' && flag) setTripwire({ ...tripwire, on: value });
+    else if (set === 'call' && flag && Array.isArray(kind)) {
+      const meant = CALLS.map(([k]) => k).filter((k) => kind.includes(k));
+      setOff([...off.filter((k) => !meant.includes(k)), ...(value ? [] : meant)]);
+    }
+  }, [command]);
+  useEffect(() => {
+    if (live) report(token, { voiceOn: on, voice, volume: levels.volume, urgency, varied, off, ground, tripwire: tripwire.on, picture: on ? told : '', problem });
+  }, [live, beat, token, on, voice, levels.volume, urgency, varied, off.join(), ground, tripwire.on, told, problem]);
   // Positions stop being told the moment the jamming starts.
   const jammed = picture.jam > 0;
   useEffect(() => {

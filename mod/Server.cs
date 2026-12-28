@@ -8,7 +8,7 @@ using System.Threading;
 
 namespace NuclearOptionAwacs;
 
-// Read-only server-sent events on 127.0.0.1:42680. Origin "null" also fits a sandboxed frame on a website,
+// Server-sent events on 127.0.0.1:42680, and short reports from the scope back by POST. Origin "null" also fits a sandboxed frame on a website,
 // so the path must carry the token the mod wrote to the game folder.
 public class Server
 {
@@ -20,6 +20,18 @@ public class Server
     private readonly string token;
     // Sent to every page that connects later, by event name: the map picture and the latest state.
     private readonly Dictionary<string, byte[]> kept = new Dictionary<string, byte[]>();
+    // What the scope sent back, waiting for the game thread. Few and short, so that nobody can fill the game's memory.
+    private readonly Queue<string> reports = new Queue<string>();
+    private const int MaxReports = 32, MaxBody = 4096;
+
+    public bool TryTake(out string report)
+    {
+        lock (reports)
+        {
+            report = reports.Count > 0 ? reports.Dequeue() : null;
+            return report != null;
+        }
+    }
 
     public Server(string token, int port = 42680) => (this.token, this.port) = (token, port);
 
@@ -85,13 +97,40 @@ public class Server
         }
         string origin = null, host = null;
         var path = request.StartsWith("GET /" + token + " ", StringComparison.Ordinal);
-        foreach (var line in request.Split('\n'))
+        var post = request.StartsWith("POST /" + token + " ", StringComparison.Ordinal);
+        var size = -1;
+        // The header block only: a body that came along must not pose as headers.
+        var from = request.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 4;
+        foreach (var line in request.Substring(0, from).Split('\n'))
         {
             if (line.StartsWith("Origin:", StringComparison.OrdinalIgnoreCase)) origin = line.Substring(7).Trim();
             if (line.StartsWith("Host:", StringComparison.OrdinalIgnoreCase)) host = line.Substring(5).Trim();
+            if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase) && !int.TryParse(line.Substring(15).Trim(), out size)) size = -1;
         }
         // The Host check stops DNS rebinding.
-        var allowed = path && origin == "null" && (host == "127.0.0.1:" + port || host == "localhost:" + port);
+        var ours = origin == "null" && (host == "127.0.0.1:" + port || host == "localhost:" + port);
+        // A report takes no place among the listening pages.
+        if (post)
+        {
+            var taken = ours && size >= 0 && size <= MaxBody && from + size <= buffer.Length;
+            while (taken && length < from + size)
+            {
+                var read = clock.ElapsedMilliseconds < 2000 ? stream.Read(buffer, length, buffer.Length - length) : 0;
+                if (read == 0) taken = false;
+                length += read;
+            }
+            if (taken)
+                lock (reports)
+                {
+                    while (reports.Count >= MaxReports) reports.Dequeue();
+                    reports.Enqueue(Encoding.UTF8.GetString(buffer, from, size));
+                }
+            var answer = Encoding.ASCII.GetBytes((taken ? "HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: null" : "HTTP/1.1 403 Forbidden\r\nContent-Length: 0") + "\r\nConnection: close\r\n\r\n");
+            stream.Write(answer, 0, answer.Length);
+            client.Close();
+            return;
+        }
+        var allowed = path && ours;
         lock (clients)
         {
             // A page that left is otherwise noticed only by a failing write, and in the menu nothing is written.
