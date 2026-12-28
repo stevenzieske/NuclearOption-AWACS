@@ -248,4 +248,5 @@ Shockfront publishes no rule on client mods beyond this (EULA, their GitHub serv
 
 ## Open
 
-- Whether Shockfront allows this mod in multiplayer (see Mod rules).
+- Whether Shockfront allows this mod in multiplayer (see Mod rules): asked, no answer yet. The README recommends single player only until then.
+- In flight 2026-12-28: the wheel, say again, the cockpit text and its place under the capacitor bar work. Not yet tried: the field vector home names, the tower calls for vertical lifters.
