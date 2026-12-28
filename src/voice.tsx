@@ -7,6 +7,8 @@ import { speaker, retry } from './speaker.ts';
 import { useStored } from './stored.ts';
 
 const PORT = 42681;
+// How long the game keeps showing a picture call after it has been said.
+const TEXT_STAYS = 20_000;
 const VOICES = [
   ['mary', 'Female: Mary'],
   ['eve', 'Female: Eve'],
@@ -82,8 +84,9 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
   const pick = useRef(picker()).current;
   const [problem, setProblem] = useState('');
   const [said, setSaid] = useState('');
-  // The last picture call, which the game shows as text.
+  // The last picture call, which the game shows as text while it is said and for a while after.
   const [told, setTold] = useState('');
+  const expiry = useRef<ReturnType<typeof setTimeout>>(undefined);
   const memory = useRef(newMemory());
   const audio = useRef<AudioContext | null>(null);
   const last = useRef<AudioBuffer | null>(null);
@@ -123,10 +126,19 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
       }
       setProblem('');
       setSaid(text);
-      if (call.kind === 'picture') setTold(text);
+      const shown = call.kind === 'picture';
+      if (shown) {
+        clearTimeout(expiry.current);
+        setTold(text);
+      }
       const other = last.current;
       last.current = buffer;
-      await transmit(context, buffer, other, levels, signal);
+      try {
+        await transmit(context, buffer, other, levels, signal);
+      } finally {
+        // Also where something more urgent cut it off.
+        if (shown) expiry.current = setTimeout(() => setTold(''), TEXT_STAYS);
+      }
     } catch {
       if (!signal.aborted) setProblem('No voice: is the voice service running?');
     }
