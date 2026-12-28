@@ -135,6 +135,47 @@ Built 2026-12-27, not yet tried in flight. Your line in your voice, then the con
 | mud | a surface radar targets you, with its bearing only; again after a quiet minute |
 | singer | a radar-guided missile from the surface is in your warning list |
 
+## Phone and tablet
+
+Planned 2026-12-28, not built. The scope opens in the browser of a phone or tablet in the same home network: scan a QR code, nothing to install. View only.
+
+### Design
+
+- A **share service** inside the voice service's process (`voice/share.py`, started by `serve.py`), so the start scripts stay as they are. It reads the mod's stream as one client on `127.0.0.1:42680` and passes it to up to 4 devices.
+- **The mod does not change** and keeps listening on the PC only. A network server inside the game process was rejected.
+- **The voice stays on the PC.** A device shows the scope without the Controller panel, so no call is heard twice.
+- **Off unless switched on**: "Share with phones" on the PC scope, under Display. It shows the address and the QR code. Switching it off closes the port and every connection.
+
+### Security
+
+It puts a server on the home network, so it gets `security-review` and a security audit before merging.
+
+- Its own port (42682) and its own random pairing token, new each time sharing is switched on. The mod's token never leaves the PC.
+- The token is in the address after `#`, which browsers do not send with the page request. The page then asks for the stream with it. No request is logged.
+- Serves exactly two things: the built page and the stream. Never `token.js` or any other file.
+- Answers private network addresses only, and checks `Host` against the PC's own addresses (DNS rebinding).
+- View only: no request changes anything. Switching sharing on and asking for the QR code go through the voice service on `127.0.0.1` with the mod's token, as speech does.
+- Limits on request size, time and clients, as in the other two servers.
+- Plain HTTP: anyone on the same network who listens can read the pairing token. Fine at home, not on shared Wi-Fi; the switch says so.
+
+### Steps
+
+Each ends with something you can try.
+
+1. **Serve and relay.** `share.py`, and the page takes its stream from where it was served when it did not come from disk. Try: open the address on a tablet and watch a recording or a flight. Tests: the server answers only the right token, host and path (`--check`, with a stand-in for the mod).
+2. **Switch and QR code** on the PC scope. The QR code is drawn by the service (`segno`, a small pure Python package: a QR encoder is not worth writing). Try: scan and connect.
+3. **Small screens.** On a phone the scope fills the screen and the panels open from a button; pinch zooms, touch targets grow. Try in both orientations, light and dark.
+4. **Same picture.** Send the PC's bullseye to the devices, so their ranges match what the voice says.
+5. **Docs**: README (setup, firewall port, Windows asks once to allow it), and both design systems for new components.
+
+### Left out
+
+Voice on the device, control from the device, access from outside the home network, HTTPS (so the phone may dim or lock its screen: set that on the device).
+
+### Open
+
+- Whether a phone is big enough to be useful: try Sunshine and Moonlight first, which needs no code.
+
 ## Voice
 
 Runs on the CPU, so the game keeps the GPU (this PC: RX 7900, 32 threads). The scope page plays the sound, after one click to allow audio.
