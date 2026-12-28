@@ -180,6 +180,7 @@ class Server(ThreadingHTTPServer):
     def __init__(self, address, handler):
         self.free = threading.BoundedSemaphore(CONNECTIONS)
         self.open, self.lock = collections.Counter(), threading.Lock()
+        self.lines = set()
         super().__init__(address, handler)
 
     def verify_request(self, request, client):
@@ -190,22 +191,33 @@ class Server(ThreadingHTTPServer):
             if self.open[client[0]] >= PER_ADDRESS or not self.free.acquire(blocking=False):
                 return self.shutdown_request(request)
             self.open[client[0]] += 1
+            self.lines.add(request)
         try:
             super().process_request(request, client)
         except BaseException:
-            self.done(client)
+            self.done(request, client)
             raise
 
     def process_request_thread(self, request, client):
         try:
             super().process_request_thread(request, client)
         finally:
-            self.done(client)
+            self.done(request, client)
 
-    def done(self, client):
+    def done(self, request, client):
         with self.lock:
+            self.lines.discard(request)
             self.open[client[0]] -= 1
         self.free.release()
+
+    def cut(self):
+        """Ends every connection at once, also one that is in the middle of being sent something."""
+        with self.lock:
+            for line in self.lines:
+                try:
+                    line.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
 
     def handle_error(self, request, client):
         # A line that breaks is nothing to report; no traceback a stranger can cause at will.
@@ -243,6 +255,7 @@ def switch(on, token, home=None, port=PORT, mod_port=MOD_PORT, page=PAGE):
             relay.stop()
             server.shutdown()
             server.server_close()
+            server.cut()
             shared = None
         if on and not shared:
             home = home or address()
@@ -255,10 +268,16 @@ def switch(on, token, home=None, port=PORT, mod_port=MOD_PORT, page=PAGE):
                 server = Server((home, port), handler(pair, relay, page))
             except OSError:
                 return {"error": f"Port {port} is taken. Is share.py still running?"}
+            url = f"http://{home}:{server.server_port}/#{pair}"
+            try:
+                answer = {"url": url, "qr": qr(url)}
+            except Exception as error:
+                server.server_close()
+                return {"error": f"No QR code: {type(error).__name__}."}
             for run in (relay.run, server.serve_forever):
                 threading.Thread(target=run, daemon=True).start()
-            shared = server, relay, f"http://{home}:{server.server_port}/#{pair}"
-        return {"url": shared[2], "qr": qr(shared[2])} if shared else {}
+            shared = server, relay, answer
+        return shared[2] if shared else {}
 
 
 def check():
@@ -341,6 +360,25 @@ def check():
         with socket.socket() as line:
             assert line.connect_ex(("127.0.0.1", opened)) != 0, "the port stayed open"
         assert "error" in switch(True, "modtoken", home="8.8.8.8", page=page)
+        # No QR code, no sharing: the switch never shows off while the port is open.
+        def broken(url):
+            raise ModuleNotFoundError("segno")
+
+        qr = broken
+        assert "error" in switch(True, "modtoken", home="127.0.0.1", port=0, mod_port=mod.getsockname()[1], page=page)
+        assert switch(None, "modtoken") == {}
+        # Off cuts a viewer that does not read, rather than sending it what is still queued.
+        qr = lambda url: ""
+        url = switch(True, "modtoken", home="127.0.0.1", port=0, mod_port=mod.getsockname()[1], page=page)["url"]
+        live, relay_on = shared[0], shared[1]
+        with relay_on.lock:
+            relay_on.up, relay_on.kept = True, {b"map": bytes(20_000_000)}
+        with socket.create_connection(("127.0.0.1", live.server_port), timeout=5) as deaf:
+            deaf.sendall(f"GET /events/{url.split('#')[1]} HTTP/1.1\r\nHost: 127.0.0.1:{live.server_port}\r\n\r\n".encode())
+            time.sleep(0.3)
+            switch(False, "modtoken")
+            time.sleep(0.3)
+            assert live.open["127.0.0.1"] == 0, "off left a viewer connected"
         send.put(None)  # the game ends: the viewers are let go, and told there is no game
         assert viewers[2].read().endswith(b"data: 2\n\n")
         assert get("/events/pair").status == 503
