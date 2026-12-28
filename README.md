@@ -144,7 +144,7 @@ You report these yourself, and the controller answers:
 
 ### Settings
 
-**Settings** on the scope picks the voice (with **Play** to try it), volume, background sounds, callsigns, urgent delivery, how often the picture is repeated, the threat, merged and tripwire distances and the bingo fuel. Every type of call can be switched off.
+**Settings** on the scope picks the voice (with **Play** to try it), volume, background sounds, callsigns, urgent delivery, how often the picture is repeated, the threat, merged and tripwire distances, the bingo fuel and whether the small talk varies. Every type of call can be switched off.
 
 ## Without the start script
 

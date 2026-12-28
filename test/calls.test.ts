@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { newMemory, say, watch, type Call, type Setup } from '../src/calls.ts';
+import { newMemory, picker, say, watch, type Call, type Setup } from '../src/calls.ts';
 import { retry } from '../src/speaker.ts';
 import { newPicture, step, type Picture, type Snapshot, type Unit } from '../src/scope.ts';
 
@@ -366,4 +366,31 @@ test('the threat and merged distances are yours to set', () => {
   // Out past the merge distance by more than 2 nm, it counts anew; still a threat, said already.
   assert.deepEqual([calls[3], calls[4], calls[5]], ['', 'Viper one one! Merged!', '']);
   assert.match(calls[6], /Merged!/);
+});
+
+test('a greeting matches the clock, and a varied line is never said twice in a row', () => {
+  const up = snap(0, []);
+  const reply: Call = { kind: 'checkin', ids: [1], step: 'up' };
+  // Always the last wording of the line, which greets.
+  const greet = (hour: number) => at(up, reply, { ...setup, hour, vary: (_: string, count: number) => count - 1 });
+  assert.match(greet(8)!, /^Viper one one, Magic, good morning, radar contact/);
+  assert.match(greet(14)!, /good afternoon/);
+  assert.match(greet(23)!, /good evening/);
+  assert.match(greet(3)!, /good evening/);
+  // Off: the one wording it always was.
+  assert.match(at(up, reply)!, /^Viper one one, Magic, radar contact/);
+  const pick = picker(() => 0);
+  assert.deepEqual([1, 2, 3, 4].map(() => pick('splash', 3)), [0, 1, 0, 1]);
+  assert.equal(pick('rtb', 2), 0);
+  // The numbers in a line do not make it another line.
+  const lines: string[] = [];
+  const spy = { ...setup, vary: (line: string) => (lines.push(line), 0) };
+  at(up, reply, spy), at(snap(1, [], {}), reply, { ...spy, bullseye: null });
+  assert.equal(lines[0], lines[1]);
+});
+
+test('the tactical calls keep their wording however the small talk varies', () => {
+  const varied = { ...setup, hour: 8, vary: (_: string, count: number) => count - 1 };
+  const snaps = [snap(0, []), snap(1, [foe()]), snap(2, [foe({ z: 10 * NM })])];
+  assert.deepEqual(fly(snaps, varied), fly(snaps, setup));
 });

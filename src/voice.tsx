@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { MERGE, newMemory, say, THREAT, watch, type Call, type Kind, type Setup } from './calls.ts';
+import { MERGE, newMemory, picker, say, THREAT, watch, type Call, type Kind, type Setup } from './calls.ts';
 import { LEVELS, record, SOUNDS, transmit, type Levels } from './radio.ts';
 import type { Picture } from './scope.ts';
 import { speaker, retry } from './speaker.ts';
@@ -67,13 +67,15 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
   const [bingo, setBingo] = useStored('awacs.bingo', 25);
   const [threat, setThreat] = useStored('awacs.threat', THREAT);
   const [merge, setMerge] = useStored('awacs.merge', MERGE);
+  const [varied, setVaried] = useStored('awacs.varied', true);
+  const pick = useRef(picker()).current;
   const [problem, setProblem] = useState('');
   const [said, setSaid] = useState('');
   const memory = useRef(newMemory());
   const audio = useRef<AudioContext | null>(null);
   const last = useRef<AudioBuffer | null>(null);
   // What the queue reads when a call's turn comes, which may be after this render.
-  const setup: Setup = { you, us, bullseye, off, every, hold, ground, checkin: true, tower: true, bingo: bingo / 100, tripwire: tripwire.on ? tripwire.miles : undefined, threat, merge };
+  const setup: Setup = { you, us, bullseye, off, every, hold, ground, checkin: true, tower: true, bingo: bingo / 100, tripwire: tripwire.on ? tripwire.miles : undefined, threat, merge, vary: varied ? pick : undefined };
   const now = useRef({ picture, setup, voice, token, levels, urgency });
   now.current = { picture, setup, voice, token, levels, urgency };
 
@@ -327,6 +329,7 @@ export function Voice({ picture, feed, bullseye, hold, token }: { picture: Pictu
               {problem || (token ? 'Plays a radio check in this voice.' : 'Connect to the game to try the voices.')}
             </span>
           </div>
+          {check('Vary the small talk', 'Check-in, tower and reply lines are worded a little differently each time, with greetings by your clock. Tactical calls stay the same.', varied, setVaried)}
           {check('Sound more urgent on urgent calls', 'Threat, missile and merged calls are spoken faster and with more energy. Off, every call sounds calm.', urgency, setUrgency)}
           <label class="field">
             <span class="field-label" title="How the controller addresses you.">Your callsign</span>

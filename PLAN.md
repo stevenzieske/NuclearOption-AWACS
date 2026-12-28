@@ -76,6 +76,7 @@ Example: "Viper one one, Magic, threat, group BRAA two seven zero, fifteen, eigh
 
 Rules:
 
+- Small talk (check-in, tower, replies, splash) varies in wording, greetings by the clock; tactical calls, clearances and brevity words stay fixed. A setting, on by default.
 - Grouping: contacts within 3 nm are one group.
 - Priority queue: `THREAT` interrupts, the rest wait. A call is rebuilt from current data right before it is spoken, and dropped if it is no longer true.
 - No repeats: per group, a new call only on a real change or after a set time.

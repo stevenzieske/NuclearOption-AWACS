@@ -16,4 +16,5 @@ Nothing has been released yet; this is what the first version holds.
 - A tripwire call, off by default: a warning when a hostile group crosses a distance you set.
 - Settings for the threat and merged distances (15 and 3 nm unless changed).
 - A short explanation of each setting when the mouse rests on it.
+- Check-in, tower and reply lines are worded differently from call to call, with greetings by your clock; a setting turns that off.
 - The scope on a phone or tablet in your home network: switched on from the scope, opened by QR code, view only, with your bullseye, a phone layout and pinch zoom.

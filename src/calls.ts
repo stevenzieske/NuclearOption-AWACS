@@ -12,8 +12,9 @@ export type Call = { kind: Kind; ids: number[]; step?: Step };
  * bingo: the share of fuel left at which you call bingo.
  * threat, merge: miles from you at which a hostile group is a threat, or merged with you.
  * tripwire: miles from you; a hostile group crossing that line is called.
+ * vary: picks one of several wordings for a line of small talk; without it the first is said. hour: your clock, for greetings.
  * hold: say nothing yet (bullseye off and not spawned, so there is nothing to measure from). */
-export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number }; hold?: boolean; ground?: boolean; checkin?: boolean; tower?: boolean; bingo?: number; tripwire?: number; threat?: number; merge?: number };
+export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number }; hold?: boolean; ground?: boolean; checkin?: boolean; tower?: boolean; bingo?: number; tripwire?: number; threat?: number; merge?: number; vary?: (line: string, count: number) => number; hour?: number };
 /** started: the opening picture was called. pictured: mission time of the last one; roll: -1 to 1, where in the spread the next falls. */
 export type Memory = { mission: number; time: number; started: boolean; pictured: number; roll: number; known: Set<number>; threats: Set<number>; merged: Set<number>; tripped: Set<number>; missiles: Set<number>;
   /** Your weapons in flight and what each goes for; fired waits until the salvo is over; hits counts down to the last chance of a splash. */
@@ -160,26 +161,34 @@ function exchange(call: Call, picture: Picture, setup: Setup): string | null {
   };
   const open = `${setup.you}, ${call.kind === 'tower' ? 'Tower' : setup.us},`;
   const to = (whom: string) => `${whom}, ${setup.you},`;
+  const hello = greeting(setup);
   switch (call.step) {
     case 'radio':
-      return mine ? `${to(setup.us)} radio check.` : `${open} loud and clear.`;
+      return mine
+        ? `${to(setup.us)} ${one(setup, 'radio', 'radio check.', 'how do you read?', `${hello}, radio check.`)}`
+        : `${open} ${one(setup, 'radio reply', 'loud and clear.', 'read you five by five.', `${hello}, loud and clear.`)}`;
     case 'up': {
-      if (mine) return `${to(setup.us)} checking in, airborne, angels ${digits(Math.max(1, Math.round(me.alt / 304.8)))}.`;
+      const angels = `angels ${digits(Math.max(1, Math.round(me.alt / 304.8)))}`;
+      if (mine) return `${to(setup.us)} ${one(setup, 'up', `checking in, airborne, ${angels}.`, `checking in, ${angels}.`, `${hello}, checking in, airborne, ${angels}.`)}`;
       const from = setup.bullseye && picture.jam === 0 ? `, bullseye ${position(setup.bullseye, me)}` : '';
-      return `${open} radar contact${from}.`;
+      return `${open} ${one(setup, 'up reply', `radar contact${from}.`, `copy, radar contact${from}.`, `${hello}, radar contact${from}.`)}`;
     }
     case 'taxi': {
       const runway = field(picture, 'takeoff')?.runway;
-      return mine ? `${to('Tower')} ready for taxi.` : runway ? `${open} taxi to runway ${runway}.` : `${open} taxi at your discretion.`;
+      return mine ? `${to('Tower')} ${one(setup, 'taxi', 'ready for taxi.', 'request taxi.', `${hello}, ready for taxi.`)}` : runway ? `${open} taxi to runway ${runway}.` : `${open} taxi at your discretion.`;
     }
     case 'takeoff': {
       const runway = field(picture, 'takeoff')?.runway;
       return mine ? `${to('Tower')} ready for departure.` : `${open} ${runway ? `runway ${runway}, ` : ''}cleared for takeoff.`;
     }
     case 'handoff':
-      return mine ? `Contact ${setup.us}, ${setup.you}.` : `${open} airborne, contact ${setup.us}.`;
+      return mine
+        ? one(setup, 'handoff', `Contact ${setup.us}, ${setup.you}.`, `Going to ${setup.us}, ${setup.you}.`, `Over to ${setup.us}, ${setup.you}.`)
+        : `${open} ${one(setup, 'handoff reply', `airborne, contact ${setup.us}.`, `airborne, contact ${setup.us}, good hunting.`, `contact ${setup.us}, have a good one.`)}`;
     case 'rtb':
-      return mine ? `${to(setup.us)} returning to base.` : `${open} copy, contact Tower.`;
+      return mine
+        ? `${to(setup.us)} ${one(setup, 'rtb', 'returning to base.', 'heading home.', 'coming home.')}`
+        : `${open} ${one(setup, 'rtb reply', 'copy, contact Tower.', 'roger, contact Tower.', 'nice work, contact Tower.')}`;
     case 'inbound': {
       const home = field(picture, 'landing');
       if (!home) return null;
@@ -188,10 +197,12 @@ function exchange(call: Call, picture: Picture, setup: Setup): string | null {
       return `${to('Tower')} ${number(out)} mile${out > 1 ? 's' : ''} ${cardinal(bearing(home.b, me))}, gear down, full stop.`;
     }
     case 'parked':
-      return mine ? null : `${open} welcome back, taxi to parking.`;
+      return mine ? null : `${open} ${one(setup, 'parked', 'welcome back, taxi to parking.', 'welcome home, taxi to parking.', `${hello}, welcome back, taxi to parking.`)}`;
     case 'bingo':
     case 'winchester':
-      return mine ? `${to(setup.us)} ${call.step}.` : `${open} copy ${call.step}, return to base${home()}.`;
+      return mine
+        ? `${to(setup.us)} ${call.step}.`
+        : `${open} ${one(setup, call.step, `copy ${call.step}, return to base`, `roger, ${call.step}, return to base`, `copy ${call.step}, head for home`)}${home()}.`;
     case 'mud': {
       const ping = picture.mud?.find((p) => p.id === call.ids[1]);
       return ping ? (mine ? `${to(setup.us)} mud, ${heading(ping.bearing)}.` : `${open} copy mud, ${heading(ping.bearing)}.`) : null;
@@ -205,6 +216,24 @@ function exchange(call: Call, picture: Picture, setup: Setup): string | null {
       return null;
   }
 }
+
+/** Picks which wording of a line to say, at random, never the one it picked last time for it. */
+export function picker(random = Math.random) {
+  const last = new Map<string, number>();
+  return (line: string, count: number) => {
+    const before = last.get(line);
+    let picked = Math.floor(random() * (before === undefined ? count : count - 1));
+    if (before !== undefined && picked >= before) picked++;
+    last.set(line, picked);
+    return picked;
+  };
+}
+/** One of the wordings of a line; the first is the standard one. */
+const one = (setup: Setup, line: string, ...options: string[]) => options[setup.vary?.(line, options.length) ?? 0];
+const greeting = (setup: Setup) => {
+  const hour = setup.hour ?? new Date().getHours();
+  return hour >= 5 && hour < 12 ? 'good morning' : hour >= 12 && hour < 18 ? 'good afternoon' : 'good evening';
+};
 
 /** The words for a call from the picture as it is now, or null when it is no longer true. Call it right before speaking. */
 export function say(call: Call, picture: Picture, setup: Setup): string | null {
@@ -229,7 +258,10 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
     const t = picture.tracks.get(call.ids[0]);
     return t?.weapon ? `${open} copy, ${release(picture, t)}${call.ids.length > 1 ? `, ${number(call.ids.length)}` : ''}.` : null;
   }
-  if (call.kind === 'splash') return `${open} splash ${number(call.ids.length)}.`;
+  if (call.kind === 'splash') {
+    const splash = `splash ${number(call.ids.length)}`;
+    return `${open} ${one(setup, 'splash', `${splash}.`, `${splash}, nice work.`, `${splash}, good kill.`)}`;
+  }
   // Everything below tells positions, which a jammed scope does not have.
   if (picture.jam > 0) return null;
   if (call.kind === 'faded') {
