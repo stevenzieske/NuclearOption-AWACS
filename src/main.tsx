@@ -9,6 +9,8 @@ import { Scope, shows, type Show, type View } from './Scope.tsx';
 import { useStored } from './stored.ts';
 import { Voice } from './voice.tsx';
 
+// The share service marks the page it serves: a viewer on a phone or tablet, with the pairing token after the #.
+const SHARED = !!document.querySelector('meta[name="awacs-share"]');
 const RANGES = [5, 10, 20, 40, 80];
 const VECTORS = [0, 15, 30, 60];
 const SHOW: [keyof Show, string][] = [
@@ -22,7 +24,8 @@ const SHOW: [keyof Show, string][] = [
 
 function App() {
   const [theme, setTheme] = useStored('awacs.theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  const [token, setToken] = useStored('awacs.token', '');
+  const [stored, setToken] = useStored('awacs.token', '');
+  const token = SHARED ? location.hash.slice(1) : stored;
   const [metric, setMetric] = useStored('awacs.metric', false);
   const [brightness, setBrightness] = useStored('awacs.brightness', 0.45);
   const [vector, setVector] = useStored('awacs.vector', 30);
@@ -49,6 +52,7 @@ function App() {
 
   // Written by start.sh next to the page, so the token need not be typed. Without it, the field does the job.
   useEffect(() => {
+    if (SHARED) return;
     const script = Object.assign(document.createElement('script'), { src: 'token.js' });
     script.onload = () => {
       const given = (window as { AWACS_TOKEN?: unknown }).AWACS_TOKEN;
@@ -95,6 +99,7 @@ function App() {
         if (!replaying.current) apply(event);
       },
       setUp,
+      SHARED ? '/events/' : undefined,
     );
   }, [token, attempt]);
 
@@ -256,24 +261,27 @@ function App() {
               </p>
             ))}
             {picture.jam > 0 && <p class="note">Jammed: positions are scattered, bearings and ranges are withheld.</p>}
-            {!mission && <p class="note">{up || replay ? 'No mission running.' : 'Paste the token into the panel and fly a mission.'}</p>}
+            {!mission && <p class="note">{up || replay ? 'No mission running.' : SHARED ? 'Waiting for the game. Scan the address again if this stays.' : 'Paste the token into the panel and fly a mission.'}</p>}
             {problem && <p class="note note-danger">{problem}</p>}
             {picture.paused && <p class="note">Game paused. The controller waits.</p>}
           </div>
         </main>
         <aside class="right">
-          <form
-            class="row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setToken(String(new FormData(e.currentTarget).get('token')).trim());
-              setAttempt(attempt + 1);
-            }}
-          >
-            <input key={token} class="input" name="token" type="password" aria-label="Token" placeholder="Token" defaultValue={token} autocomplete="off" />
-            <button class="btn btn-sm btn-primary">Connect</button>
-          </form>
-          <Voice picture={picture} feed={feed} bullseye={eye} hold={!bulls && !me} token={token} />
+          {/* A viewer has no token to type, and the voice stays on the computer. */}
+          {!SHARED && (
+            <form
+              class="row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setToken(String(new FormData(e.currentTarget).get('token')).trim());
+                setAttempt(attempt + 1);
+              }}
+            >
+              <input key={token} class="input" name="token" type="password" aria-label="Token" placeholder="Token" defaultValue={token} autocomplete="off" />
+              <button class="btn btn-sm btn-primary">Connect</button>
+            </form>
+          )}
+          {!SHARED && <Voice picture={picture} feed={feed} bullseye={eye} hold={!bulls && !me} token={token} />}
           <section class="card">
             <h2 class="panel-title">Display</h2>
             <div class="checks">

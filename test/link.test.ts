@@ -47,3 +47,18 @@ test('a connection the browser gave up on is opened again, until closed', (t) =>
   t.mock.timers.tick(5000);
   assert.equal(opened.length, 2);
 });
+
+test('a viewer listens to whoever served it', (t) => {
+  const asked: string[] = [];
+  (globalThis as { EventSource?: unknown }).EventSource = class {
+    constructor(url: string) {
+      asked.push(url);
+    }
+    addEventListener() {}
+    close() {}
+  };
+  t.after(() => delete (globalThis as { EventSource?: unknown }).EventSource);
+  connect('a b', () => {}, () => {}, '/events/')();
+  connect('t', () => {}, () => {})();
+  assert.deepEqual(asked, ['/events/a%20b', 'http://127.0.0.1:42680/t']);
+});
