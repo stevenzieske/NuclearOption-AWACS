@@ -8,6 +8,7 @@ Nothing has been released yet; this is what the first version holds.
 
 ### Added
 
+- An open scope tab reloads itself once the page has been updated or rebuilt, between games.
 - A release zip with the mod and the scope already built, made by `scripts/package.py`.
 #### Mod and connection
 

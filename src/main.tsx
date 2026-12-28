@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import './ds/tokens.css';
 import './ds/bundle.css';
 import './app.css';
+import { keepFresh } from './fresh.ts';
 import type { Ask } from './calls.ts';
 import { report, type Command } from './remote.ts';
 import { connect, parseRecording, safeMap, type Event } from './link.ts';
@@ -11,6 +12,8 @@ import { Scope, shows, type Show, type View } from './Scope.tsx';
 import { Share } from './share.tsx';
 import { useStored } from './stored.ts';
 import { Voice } from './voice.tsx';
+
+declare const __BUILD__: string;
 
 // The share service marks the page it serves: a viewer on a phone or tablet, with the pairing token after the #.
 const SHARED = !!document.querySelector('meta[name="awacs-share"]');
@@ -89,6 +92,10 @@ function App() {
     const timer = setInterval(knock, 1000);
     return () => clearInterval(timer);
   }, [up]);
+  // Rebuilt since this tab loaded it: load it anew, but not in the middle of a game, a recording or its replay.
+  useEffect(() => {
+    if (!SHARED && !up && !recording && !replay) return keepFresh(__BUILD__);
+  }, [up, recording, !replay]);
   // While the game is there or a recording runs, closing the tab asks first. Firefox only asks on a page that was clicked.
   useEffect(() => {
     if (!up && !recording) return;
