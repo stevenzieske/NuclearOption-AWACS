@@ -48,9 +48,9 @@ const SOUND_HELP: Record<string, string> = {
 
 // The same three as the keys in the game.
 const ASKS: [Ask, string, string][] = [
-  ['bogey', 'Bogey dope', 'Ask where the nearest hostile group is. F6 in the game.'],
-  ['declare', 'Declare', 'Ask what your selected target is. F7 in the game.'],
-  ['picture', 'Picture', 'Ask for the overview of the hostile groups. F8 in the game.'],
+  ['bogey', 'Bogey dope', 'Ask where the nearest hostile group is.'],
+  ['declare', 'Declare', 'Ask what your selected target is.'],
+  ['picture', 'Picture', 'Ask for the overview of the hostile groups.'],
 ];
 
 // When each came up, so that one that waited too long is left unsaid.

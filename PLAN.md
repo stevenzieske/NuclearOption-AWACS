@@ -88,7 +88,7 @@ Rules:
 - Numbers are written out the radio way before synthesis ("zero niner zero").
 - A settings menu: voice, volume, background sounds, callsigns, urgent delivery on or off, each type of call on or off, the picture interval.
 
-**Player requests** (built 2026-12-28, not yet tried in flight): `BOGEY DOPE`, `DECLARE` (your selected target in game) and `PICTURE`, by keys in the game (F6 to F8, set in the mod's config) or buttons on the scope. The mod sends an `ask` event on the stream; the scope speaks your line, then the answer. No answer before the check-in.
+**Player requests** (built 2026-12-28, not yet tried in flight): `BOGEY DOPE`, `DECLARE` (your selected target in game) and `PICTURE`, by the wheel in the game or buttons on the scope. The mod sends an `ask` event on the stream; the scope speaks your line, then the answer. No answer before the check-in.
 
 ## Ground attack and weapon calls
 

@@ -18,6 +18,14 @@ This is an unofficial community modification, not affiliated with or endorsed by
 
 *A demo flight, shown without the game's map behind it.*
 
+## Screenshots
+
+![The cockpit with the AWACS wheel open on the right and a picture call as text under the flare and weapon boxes](docs/cockpit.webp)
+
+![The dialog with the QR code for a phone or tablet, here with code and address made unreadable](docs/phone.webp)
+
+![The controller settings: voice, callsigns, calls, picture interval and sound](docs/settings.webp)
+
 ## Linux and Windows
 
 Linux is where this is built and flown (CachyOS with KDE Plasma and Firefox, the game through Proton). **Windows is supported in the code but is not tested**: nobody has run it there yet.
@@ -91,8 +99,6 @@ The start script runs the voice service for as long as the game runs, writes the
 
 Tick **Share with phones** under Display on the scope and scan the QR code with a device in the same network; the **QR code** button shows it again. The device gets a view-only scope with the bullseye you set on the computer; the voice stays on the computer. On a phone the scope fills the screen: pinch to zoom, drag to move, tap a track for its details, and the tabs at the bottom switch to the track list and the display settings. A new code is made each time sharing is switched on, and sharing ends with the game.
 
-![The dialog with the QR code for a phone or tablet, here with code and address made unreadable](docs/phone.webp)
-
 If the page does not load, your firewall blocks TCP port 42682. With `ufw`, allow your own network, for example `sudo ufw allow from 192.168.1.0/24 to any port 42682 proto tcp`. Windows asks once whether to allow Python. The connection is plain HTTP, so use it in your own network only.
 
 ## Using the scope
@@ -136,13 +142,13 @@ You report these yourself, and the controller answers:
 
 ### Asking the controller
 
-| Key in the game | Button under Controller | Answer |
-|---|---|---|
-| F6 | Bogey dope | the nearest hostile group from you |
-| F7 | Declare | your selected target (up to three): whose, what type, where, heading and speed, and for a ground target at an air defence how far to stay away; while jammed only whose and what |
-| F8 | Picture | the overview of the hostile groups |
+| In the wheel, or a button under Controller | Answer |
+|---|---|
+| Bogey dope | the nearest hostile group from you |
+| Declare | your selected target (up to three): whose, what type, where, heading and speed, and for a ground target at an air defence how far to stay away; while jammed only whose and what |
+| Picture | the overview of the hostile groups |
 
-Start the voice first. There is no answer before your check-in. Change the keys in `<game>/BepInEx/config/de.stevenzieske.nuclearoption.awacs.cfg`; for a gamepad, map a button to the key in Steam Input.
+Start the voice first. There is no answer before your check-in.
 
 ### The wheel in the game
 
@@ -156,8 +162,6 @@ In the game's **Settings → Controls → Open Control Bindings Menu**, bind a k
 | Scope | zoom in and out, centre on me, bullseye, picture text |
 
 The last picture call also stands as text in the HUD, under the weapon and flare boxes, while the voice is on; it goes 20 seconds after the voice has finished. Settings in the wheel need the scope page open and connected. The first start of the voice may need one click on the page. The text can be turned off in the wheel.
-
-![The cockpit with the AWACS wheel open on the right and a picture call as text under the flare and weapon boxes](docs/cockpit.webp)
 
 The game saves the binding with your other ones. If you choose **Replace** for a key that is already taken, the game's own binding is removed and stays removed without the mod. **Restore defaults** clears the AWACS menu binding, and a game update could too; bind it again then.
 
@@ -175,8 +179,6 @@ The game saves the binding with your other ones. If you choose **Replace** for a
 ### Settings
 
 **Settings** on the scope picks the voice (with **Play** to try it), volume, background sounds, callsigns, urgent delivery, how often the picture is repeated, the threat, merged and tripwire distances, the bingo fuel and whether the small talk varies. Every type of call can be switched off.
-
-![The controller settings: voice, callsigns, calls, picture interval and sound](docs/settings.webp)
 
 ## Without the start script
 
