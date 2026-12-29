@@ -53,8 +53,7 @@ internal sealed class MenuButton
             clicked = null;
         }
         if (there) missing = false;
-        // Still pressable when connected: a click starts the voice where it is not running, and raises the scope.
-        Show(Label + (missing ? ": NO START SCRIPT" : there ? ": CONNECTED" : ""), true);
+        Show(Label + (missing ? ": NO START SCRIPT" : there ? ": CONNECTED" : ""), !there);
     }
 
     private void Click()
