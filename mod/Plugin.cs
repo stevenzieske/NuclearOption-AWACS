@@ -30,6 +30,8 @@ public class Plugin : BaseUnityPlugin
     private string lastError;
     private Wheel wheel;
     private string wheelError;
+    private readonly MenuButton button = new MenuButton();
+    private string buttonError;
 
     private void Awake()
     {
@@ -75,6 +77,11 @@ public class Plugin : BaseUnityPlugin
         catch (Exception e)
         {
             if (e.ToString() != wheelError) Logger.LogError(wheelError = e.ToString());
+        }
+        try { button.Update(wheel.Connected); }
+        catch (Exception e)
+        {
+            if (e.ToString() != buttonError) Logger.LogError(buttonError = e.ToString());
         }
         if (Time.unscaledTime < next) return;
         next = Time.unscaledTime + 0.5f;

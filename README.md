@@ -96,15 +96,18 @@ Windows:
 
 `WINEDLLOVERRIDES` lets Proton load BepInEx; Windows does not need it.
 
-The start script runs the voice service for as long as the game runs, writes the token to `dist/token.js` and opens the scope in your browser. A scope tab you left open is used again: the script listens on `127.0.0.1:42683` for up to 3 seconds, and only opens a new one if no tab answers. It does not switch to that tab for you. After an update or a new build, the open tab reloads itself within a few seconds, unless a game, a recording or its replay is running. On Linux, with Firefox as the default browser, a new scope is a tab, and on KDE Plasma its window comes to the front. On Windows it opens in the default browser, and a console window stays open while the game runs.
+The script starts nothing by itself. It waits, as long as the game runs, for the **AWACS** button in the game's main menu.
 
-### 4. First start
+### 4. Start it
 
-1. Start the game once. This creates the token.
-2. Close the game and start it again. The scope now connects by itself. The voice service downloads its model on its first run, which needs the internet once and takes a while.
-3. Put the browser on your second screen.
-4. Press **Start voice** on the scope.
-5. To skip that click from now on, let this one page play sound. In Firefox: click the permissions icon left of the address and set **Autoplay** to **Allow Audio and Video**. Your general autoplay setting can stay as it is.
+1. Start the game and press **AWACS** in the main menu, below **Workshop** (or below **Loadout Presets**, if you have that mod). The start script then writes the token to `dist/token.js`, starts the voice service and opens the scope, which connects by itself. The voice service downloads its model on its first run, which needs the internet once and takes a while.
+2. Put the browser on your second screen.
+3. Press **Start voice** on the scope.
+4. To skip that click from now on, let this one page play sound. In Firefox: click the permissions icon left of the address and set **Autoplay** to **Allow Audio and Video**. Your general autoplay setting can stay as it is.
+
+If the button says **AWACS: NO START SCRIPT**, the launch option from step 3 is missing or points elsewhere.
+
+A scope tab that is still connected is used again instead of opening a second one. After an update or a new build, the open tab reloads itself within a few seconds, unless a game, a recording or its replay is running. On Linux, with Firefox as the default browser, a new scope is a tab, and on KDE Plasma its window comes to the front, over the running game. On Windows it opens in the default browser, and a console window stays open while the game runs. The voice service stops with the game.
 
 ## Phone or tablet
 
@@ -196,13 +199,13 @@ The game saves the binding with your other ones. If you choose **Replace** for a
 
 ## Without the start script
 
-On Linux the launch option is then `WINEDLLOVERRIDES="winhttp=n,b" %command%`; on Windows it stays empty.
+On Linux the launch option is then `WINEDLLOVERRIDES="winhttp=n,b" %command%`; on Windows it stays empty. The **AWACS** button in the main menu only works with the script.
 
-1. Run `uv run python serve.py` in the `voice` folder. It needs the token, so start the game with the mod once before.
+1. Start the game, then run `uv run python serve.py` in the `voice` folder.
 2. Open `dist/index.html`.
 3. Paste the content of `<game>/BepInEx/config/NuclearOptionAwacs.token.txt` into the token field and press **Connect**.
 
-For a game in another Steam library, set `AWACS_TOKEN_FILE` to the path of that token file. The Linux start script and the voice service look in Steam's default folder; the Windows script finds the game by itself.
+For a game in another Steam library, set `AWACS_TOKEN_FILE` to the path of that token file. The voice service started by hand looks in Steam's default folder; the start scripts find the game by themselves.
 
 ## Good to know
 

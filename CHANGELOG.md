@@ -4,8 +4,13 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Added
+
+- An **AWACS** button in the game's main menu that starts the voice service and the scope.
+
 ### Changed
 
+- Nothing starts with the game any more: the start script waits for the menu button. The launch option stays the same. Update the mod and the scripts together.
 - README: a disclaimer says that this project has been developed using AI.
 
 ## [0.1.0] - 2026-12-28

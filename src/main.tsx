@@ -85,13 +85,6 @@ function App() {
     addEventListener('hashchange', again);
     return () => removeEventListener('hashchange', again);
   }, []);
-  // Without a game, knock for the start script: where a tab is open already it opens no other.
-  useEffect(() => {
-    if (SHARED || up) return;
-    const knock = () => void fetch('http://127.0.0.1:42683/awacs-scope', { method: 'POST', mode: 'no-cors' }).catch(() => {});
-    const timer = setInterval(knock, 1000);
-    return () => clearInterval(timer);
-  }, [up]);
   // Rebuilt since this tab loaded it: load it anew, but not in the middle of a game, a recording or its replay.
   useEffect(() => {
     if (!SHARED && !up && !recording && !replay) return keepFresh(__BUILD__);
@@ -150,7 +143,13 @@ function App() {
 
   // What the wheel in the game shows of this page, again every few seconds: the mod forgets a page it does not hear.
   const reports = up && !replay && !SHARED;
-  const beat = Math.floor(Date.now() / 5000);
+  // On a timer of its own: in the main menu nothing arrives that would render the page again.
+  const [beat, setBeat] = useState(0);
+  useEffect(() => {
+    if (!reports) return;
+    const timer = setInterval(() => setBeat((n) => n + 1), 5000);
+    return () => clearInterval(timer);
+  }, [reports]);
   useEffect(() => {
     if (reports) report(token, { range: view.range, bulls });
   }, [reports, beat, token, view.range, bulls]);

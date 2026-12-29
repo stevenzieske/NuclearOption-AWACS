@@ -48,7 +48,7 @@ internal sealed class Wheel
         panel = config.Bind("Menu", "PictureText", true, "The last picture call as text, top right.");
     }
 
-    private bool Connected => Time.unscaledTime - heard < Fresh;
+    public bool Connected => Time.unscaledTime - heard < Fresh;
 
     /// <summary>What the page reports: the parts it has, merged; another page starts over.</summary>
     public void Heard(string report)

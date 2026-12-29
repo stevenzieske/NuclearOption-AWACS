@@ -11,7 +11,7 @@ dll = root / "mod/bin/Release/netstandard2.1/NuclearOptionAwacs.dll"
 # By name: dist/token.js holds this computer's token and must never travel.
 files = [
     dll, "dist/index.html", "dist/build.js",
-    "voice/serve.py", "voice/share.py", "voice/there.py", "voice/bakeoff.py", "voice/pyproject.toml", "voice/uv.lock",
+    "voice/serve.py", "voice/share.py", "voice/bakeoff.py", "voice/pyproject.toml", "voice/uv.lock",
     "start.sh", "start.bat", "start.mjs", "README.md", "CHANGELOG.md", "LICENSE",
 ]
 
