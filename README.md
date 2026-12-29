@@ -10,6 +10,8 @@ On your second screen, showing and calling only what your own in-game map shows.
 
 ---
 
+> **Disclaimer:** This project has been developed using AI.
+
 For [Nuclear Option](https://store.steampowered.com/app/2168680/) on Linux and Windows. `PLAN.md` has the design.
 
 > [!WARNING]
