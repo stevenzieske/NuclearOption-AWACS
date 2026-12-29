@@ -105,7 +105,7 @@ The script starts nothing by itself. It waits, as long as the game runs, for the
 3. Press **Start voice** on the scope.
 4. To skip that click from now on, let this one page play sound. In Firefox: click the permissions icon left of the address and set **Autoplay** to **Allow Audio and Video**. Your general autoplay setting can stay as it is.
 
-The button says **AWACS: STARTING** after a click and **AWACS: CONNECTED**, greyed out, while a scope tab is open. If a tab left open from before is connected but has no voice, close it and press the button. If it says **AWACS: NO START SCRIPT**, the launch option from step 3 is missing or points elsewhere.
+The button says **AWACS: STARTING** after a click and **AWACS: CONNECTED** while a scope tab is open, greyed out once you have pressed it. A tab left open from before connects by itself: press the button once to start its voice. If it says **AWACS: NO START SCRIPT**, the launch option from step 3 is missing or points elsewhere.
 
 A scope tab that is still connected is used again instead of opening a second one. After an update or a new build, the open tab reloads itself within a few seconds, unless a game, a recording or its replay is running. On Linux, with Firefox as the default browser, a new scope is a tab, and on KDE Plasma its window comes to the front, over the running game. On Windows it opens in the default browser, and a console window stays open while the game runs. The voice service stops with the game.
 

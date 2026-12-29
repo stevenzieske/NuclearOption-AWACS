@@ -20,6 +20,8 @@ internal sealed class MenuButton
     private float? clicked;
     // The last click found no start script.
     private bool missing;
+    // The start script took a click in this game, so the voice runs. Kept when the menu is rebuilt.
+    private bool started;
     private readonly System.Func<bool> connected;
 
     /// <param name="connected">A scope tab is open.</param>
@@ -50,10 +52,13 @@ internal sealed class MenuButton
             }
             // Taken: a moment for the page to connect, so that a second click opens no second tab.
             else if (!there && waited <= 8f) return;
+            else started = true;
             clicked = null;
         }
         if (there) missing = false;
-        Show(Label + (missing ? ": NO START SCRIPT" : there ? ": CONNECTED" : ""), !there);
+        Show(Label + (missing ? ": NO START SCRIPT" : there ? ": CONNECTED" : ""),
+            // A tab left open from before connects by itself, without the voice: it takes one press to start that.
+            !(there && started));
     }
 
     private void Click()
