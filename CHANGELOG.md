@@ -6,7 +6,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ### Added
 
-- An **AWACS** button in the game's main menu that starts the voice service and the scope.
+- An **AWACS** button in the game's main menu that starts the voice service and the scope, and shows whether it is starting or connected.
 
 ### Fixed
 

@@ -18,6 +18,8 @@ internal sealed class MenuButton
     private Button button;
     private float next;
     private float? clicked;
+    // The last click found no start script.
+    private bool missing;
     private readonly System.Func<bool> connected;
 
     /// <param name="connected">A scope tab is open.</param>
@@ -28,24 +30,31 @@ internal sealed class MenuButton
         if (button == null)
         {
             clicked = null;
+            missing = false;
             Attach();
             return;
         }
-        // Twice a second is enough to look for the file.
-        if (clicked == null || Time.unscaledTime < next) return;
+        // Twice a second is enough to look for the file and the tab.
+        if (Time.unscaledTime < next) return;
         next = Time.unscaledTime + 0.5f;
-        var waited = Time.unscaledTime - clicked.Value;
-        if (File.Exists(request))
+        var there = connected();
+        if (clicked != null)
         {
-            // The script takes it within a second.
-            if (waited < 5f) return;
-            File.Delete(request);
-            Show(Label + ": NO START SCRIPT", true);
+            var waited = Time.unscaledTime - clicked.Value;
+            if (File.Exists(request))
+            {
+                // The script takes it within a second.
+                if (waited < 5f) return;
+                File.Delete(request);
+                missing = true;
+            }
+            // Taken: a moment for the page to connect, so that a second click opens no second tab.
+            else if (!there && waited <= 8f) return;
+            clicked = null;
         }
-        // Taken: a moment for the page to connect, so that a second click opens no second tab.
-        else if (connected() || waited > 8f) Show(Label, true);
-        else return;
-        clicked = null;
+        if (there) missing = false;
+        // Still pressable when connected: a click starts the voice where it is not running, and raises the scope.
+        Show(Label + (missing ? ": NO START SCRIPT" : there ? ": CONNECTED" : ""), true);
     }
 
     private void Click()
