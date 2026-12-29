@@ -8,6 +8,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 - An **AWACS** button in the game's main menu that starts the voice service and the scope.
 
+### Fixed
+
+- In the main menu before the first mission the scope said it was waiting for the game. It now connects at once.
+
 ### Changed
 
 - Nothing starts with the game any more: the start script waits for the menu button. The launch option stays the same. Update the mod and the scripts together.

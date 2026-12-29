@@ -137,8 +137,9 @@ public class Server
             for (var i = clients.Count - 1; i >= 0; i--)
                 if (clients[i].Client.Poll(0, SelectMode.SelectRead) && clients[i].Available == 0) { clients[i].Close(); clients.RemoveAt(i); }
             allowed = allowed && clients.Count < MaxClients;
+            // The empty comment at its end: Firefox takes the stream as open only once something of it arrives.
             var head = allowed
-                ? "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: null\r\n\r\n"
+                ? "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: null\r\n\r\n:\n\n"
                 : "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
             var bytes = Encoding.ASCII.GetBytes(head);
             stream.Write(bytes, 0, bytes.Length);

@@ -5,7 +5,7 @@ import './ds/bundle.css';
 import './app.css';
 import { keepFresh } from './fresh.ts';
 import type { Ask } from './calls.ts';
-import { report, type Command } from './remote.ts';
+import { report, bye, type Command } from './remote.ts';
 import { connect, parseRecording, safeMap, type Event } from './link.ts';
 import { altitude, aspect, braa, degrees, distance, newPicture, speed, step, type MapPicture, type Picture, type Point, type Track } from './scope.ts';
 import { Scope, shows, type Show, type View } from './Scope.tsx';
@@ -153,6 +153,12 @@ function App() {
   useEffect(() => {
     if (reports) report(token, { range: view.range, bulls });
   }, [reports, beat, token, view.range, bulls]);
+  useEffect(() => {
+    if (SHARED || !token) return;
+    const gone = () => bye(token);
+    addEventListener('pagehide', gone);
+    return () => removeEventListener('pagehide', gone);
+  }, [token]);
 
   // Plays the next event of a recording after the pause that was between the two.
   useEffect(() => {

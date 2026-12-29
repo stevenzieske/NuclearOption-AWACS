@@ -54,6 +54,14 @@ internal sealed class Wheel
     public void Heard(string report)
     {
         var told = JObject.Parse(report);
+        if ((bool?)told["closed"] == true)
+        {
+            // The page that was shown is gone; another one still open reports within seconds.
+            if ((string)told["page"] != (string)state["page"]) return;
+            state = new JObject();
+            heard = float.NegativeInfinity;
+            return;
+        }
         if ((string)told["page"] != (string)state["page"])
         {
             // Of two pages the one that speaks counts.

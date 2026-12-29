@@ -13,6 +13,7 @@ namespace NuclearOptionAwacs;
 internal sealed class MenuButton
 {
     private const string Label = "AWACS";
+    private static readonly BepInEx.Logging.ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("AWACS");
     private readonly string request = Path.Combine(BepInEx.Paths.ConfigPath, "NuclearOptionAwacs.start");
     private Button button;
     private float next;
@@ -40,7 +41,8 @@ internal sealed class MenuButton
             File.Delete(request);
             Show(Label + ": NO START SCRIPT", true);
         }
-        else if (page || waited > 30f) Show(Label, true);
+        // Taken: a moment for the page to connect, so that a second click opens no second tab.
+        else if (page || waited > 8f) Show(Label, true);
         else return;
         clicked = null;
     }
@@ -49,8 +51,11 @@ internal sealed class MenuButton
     {
         // A whole line, or the script waits; "raise" where a scope is there already, so that no second one opens.
         File.WriteAllText(request, connected ? "raise\n" : "tab\n");
+        Log.LogInfo(connected ? "button: a scope is connected" : "button: opening a scope");
         clicked = Time.unscaledTime;
         Show(Label + ": STARTING", false);
+        // A clicked button stays selected and keeps that shade, which looks like switched off.
+        EventSystem.current?.SetSelectedGameObject(null);
     }
 
     private void Show(string text, bool enabled)

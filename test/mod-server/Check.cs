@@ -31,6 +31,11 @@ void Check(bool ok, string what)
 }
 
 var own = $"Host: 127.0.0.1:{port}\r\n";
+// Before a mission there is nothing to send, and Firefox takes a stream as open only once something of it arrives.
+var (early, first) = Ask(own + "Origin: null\r\n\r\n");
+if (first.EndsWith("\r\n\r\n")) first += Read(early);
+Check(first.EndsWith("\r\n\r\n:\n\n"), "a page that comes before any mission is sent something at once");
+early.Close();
 server.Publish("state", "{\n\"a\":1}", true);
 var (page, head) = Ask(own + "Origin: null\r\n\r\n");
 Check(head.StartsWith("HTTP/1.1 200"), "a page opened from a file is let in");
