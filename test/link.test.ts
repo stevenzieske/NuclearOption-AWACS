@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { connect, parseRecording, safeMap } from '../src/link.ts';
-import { bye, PAGE, readRequest } from '../src/remote.ts';
+import { PAGE, readRequest } from '../src/remote.ts';
 
 test('a recording is one event a line; broken lines are skipped', () => {
   const found = parseRecording('{"at":5,"e":"state","d":null}\nnot json\n{"at":9,"e":"other","d":1}\n');
@@ -84,12 +84,4 @@ test('the game may ask for a call, or set something on this very page only', () 
   const command = { page: PAGE, set: 'volume', value: 50 };
   assert.deepEqual(readRequest(command), command);
   for (const other of ['eject', { ...command, page: 'another' }, { page: PAGE, value: 1 }, null, 7]) assert.equal(readRequest(other), null);
-});
-
-test('a closing page says goodbye, in a way that outlives it', (t) => {
-  const sent: [string, string][] = [];
-  Object.defineProperty(navigator, 'sendBeacon', { configurable: true, value: (url: string, body: string) => (sent.push([url, body]), true) });
-  t.after(() => delete (navigator as { sendBeacon?: unknown }).sendBeacon);
-  bye('a b');
-  assert.deepEqual(sent, [['http://127.0.0.1:42680/a%20b', JSON.stringify({ page: PAGE, closed: true })]]);
 });

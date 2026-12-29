@@ -48,20 +48,12 @@ internal sealed class Wheel
         panel = config.Bind("Menu", "PictureText", true, "The last picture call as text, top right.");
     }
 
-    public bool Connected => Time.unscaledTime - heard < Fresh;
+    private bool Connected => Time.unscaledTime - heard < Fresh;
 
     /// <summary>What the page reports: the parts it has, merged; another page starts over.</summary>
     public void Heard(string report)
     {
         var told = JObject.Parse(report);
-        if ((bool?)told["closed"] == true)
-        {
-            // The page that was shown is gone; another one still open reports within seconds.
-            if ((string)told["page"] != (string)state["page"]) return;
-            state = new JObject();
-            heard = float.NegativeInfinity;
-            return;
-        }
         if ((string)told["page"] != (string)state["page"])
         {
             // Of two pages the one that speaks counts.

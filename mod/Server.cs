@@ -14,6 +14,8 @@ public class Server
 {
     private const int MaxClients = 4;
     private readonly List<TcpClient> clients = new List<TcpClient>();
+    // Those of the listeners that are a browser: the relay for phones sends no User-Agent.
+    private readonly HashSet<TcpClient> browsers = new HashSet<TcpClient>();
     private TcpListener listener;
 
     private readonly int port;
@@ -50,6 +52,24 @@ public class Server
             foreach (var client in clients) client.Close();
             clients.Clear();
         }
+    }
+
+    /// <summary>How many scope tabs are open: a closed one closes its connection, which needs nothing from the page.</summary>
+    public int Pages()
+    {
+        lock (clients)
+        {
+            Prune();
+            return browsers.Count;
+        }
+    }
+
+    // A page that left is otherwise noticed only by a failing write, and in the menu nothing is written.
+    private void Prune()
+    {
+        for (var i = clients.Count - 1; i >= 0; i--)
+            if (clients[i].Client.Poll(0, SelectMode.SelectRead) && clients[i].Available == 0) { clients[i].Close(); clients.RemoveAt(i); }
+        browsers.IntersectWith(clients);
     }
 
     // shortcut: writes on the calling (game) thread; a stalled page costs up to 1 s once, then is dropped. Queue if it hitches.
@@ -96,6 +116,7 @@ public class Server
             request = Encoding.ASCII.GetString(buffer, 0, length += read);
         }
         string origin = null, host = null;
+        var browser = false;
         var path = request.StartsWith("GET /" + token + " ", StringComparison.Ordinal);
         var post = request.StartsWith("POST /" + token + " ", StringComparison.Ordinal);
         var size = -1;
@@ -105,6 +126,7 @@ public class Server
         {
             if (line.StartsWith("Origin:", StringComparison.OrdinalIgnoreCase)) origin = line.Substring(7).Trim();
             if (line.StartsWith("Host:", StringComparison.OrdinalIgnoreCase)) host = line.Substring(5).Trim();
+            if (line.StartsWith("User-Agent:", StringComparison.OrdinalIgnoreCase)) browser = true;
             if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase) && !int.TryParse(line.Substring(15).Trim(), out size)) size = -1;
         }
         // The Host check stops DNS rebinding.
@@ -133,9 +155,7 @@ public class Server
         var allowed = path && ours;
         lock (clients)
         {
-            // A page that left is otherwise noticed only by a failing write, and in the menu nothing is written.
-            for (var i = clients.Count - 1; i >= 0; i--)
-                if (clients[i].Client.Poll(0, SelectMode.SelectRead) && clients[i].Available == 0) { clients[i].Close(); clients.RemoveAt(i); }
+            Prune();
             allowed = allowed && clients.Count < MaxClients;
             // The empty comment at its end: Firefox takes the stream as open only once something of it arrives.
             var head = allowed
@@ -146,6 +166,7 @@ public class Server
             if (allowed) foreach (var last in kept.Values) stream.Write(last, 0, last.Length);
             if (allowed) clients.Add(client);
             else client.Close();
+            if (allowed && browser) browsers.Add(client);
         }
     }
 }

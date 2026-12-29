@@ -50,6 +50,26 @@ page.Close();
 for (var i = 0; i < 4; i++) Ask(own + "Origin: null\r\n\r\n").Item1.Close();
 Thread.Sleep(200);
 Check(Ask(own + "Origin: null\r\n\r\n").Item2.StartsWith("HTTP/1.1 200"), "closed pages free their place");
+// The menu button asks whether a scope tab is open: browsers only, not the relay for phones, and not one that left.
+var fresh = new Server(token, port + 1);
+fresh.Start();
+TcpClient Listen(string agent)
+{
+    var client = new TcpClient("127.0.0.1", port + 1) { ReceiveTimeout = 4000 };
+    var bytes = Encoding.ASCII.GetBytes($"GET /{token} HTTP/1.1\r\nHost: 127.0.0.1:{port + 1}\r\nOrigin: null\r\n{agent}\r\n");
+    client.GetStream().Write(bytes, 0, bytes.Length);
+    Read(client);
+    Thread.Sleep(100);
+    return client;
+}
+Listen("");
+Check(fresh.Pages() == 0, "the relay for phones is no scope tab");
+var tab = Listen("User-Agent: Mozilla/5.0\r\n");
+Check(fresh.Pages() == 1, "a browser that listens is one");
+tab.Close();
+Thread.Sleep(100);
+Check(fresh.Pages() == 0, "a closed tab is gone at once, with nothing sent to it");
+fresh.Stop();
 // The page's way back: same token, Origin and Host, and only a short body.
 string Post(string body, string path = token, string origin = "null", string claimed = null)
 {

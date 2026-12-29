@@ -18,12 +18,13 @@ internal sealed class MenuButton
     private Button button;
     private float next;
     private float? clicked;
-    private bool connected;
+    private readonly System.Func<bool> connected;
 
-    /// <param name="page">A scope page is connected to the mod.</param>
-    public void Update(bool page)
+    /// <param name="connected">A scope tab is open.</param>
+    public MenuButton(System.Func<bool> connected) => this.connected = connected;
+
+    public void Update()
     {
-        connected = page;
         if (button == null)
         {
             clicked = null;
@@ -42,7 +43,7 @@ internal sealed class MenuButton
             Show(Label + ": NO START SCRIPT", true);
         }
         // Taken: a moment for the page to connect, so that a second click opens no second tab.
-        else if (page || waited > 8f) Show(Label, true);
+        else if (connected() || waited > 8f) Show(Label, true);
         else return;
         clicked = null;
     }
@@ -50,8 +51,9 @@ internal sealed class MenuButton
     private void Click()
     {
         // A whole line, or the script waits; "raise" where a scope is there already, so that no second one opens.
-        File.WriteAllText(request, connected ? "raise\n" : "tab\n");
-        Log.LogInfo(connected ? "button: a scope is connected" : "button: opening a scope");
+        var there = connected();
+        File.WriteAllText(request, there ? "raise\n" : "tab\n");
+        Log.LogInfo(there ? "button: a scope is connected" : "button: opening a scope");
         clicked = Time.unscaledTime;
         Show(Label + ": STARTING", false);
         // A clicked button stays selected and keeps that shade, which looks like switched off.

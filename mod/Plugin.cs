@@ -30,7 +30,7 @@ public class Plugin : BaseUnityPlugin
     private string lastError;
     private Wheel wheel;
     private string wheelError;
-    private readonly MenuButton button = new MenuButton();
+    private MenuButton button;
     private string buttonError;
 
     private void Awake()
@@ -44,6 +44,7 @@ public class Plugin : BaseUnityPlugin
         try
         {
             server = new Server(Token());
+            button = new MenuButton(() => server.Pages() > 0);
             server.Start();
             Logger.LogInfo("streaming on 127.0.0.1:42680; the token is in BepInEx/config/NuclearOptionAwacs.token.txt");
         }
@@ -78,7 +79,7 @@ public class Plugin : BaseUnityPlugin
         {
             if (e.ToString() != wheelError) Logger.LogError(wheelError = e.ToString());
         }
-        try { button.Update(wheel.Connected); }
+        try { button.Update(); }
         catch (Exception e)
         {
             if (e.ToString() != buttonError) Logger.LogError(buttonError = e.ToString());
