@@ -4,6 +4,8 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+## [0.2.0] - 2026-12-30
+
 ### Added
 
 - An **AWACS** button in the game's main menu that starts the voice service and the scope, and shows whether it is starting or connected.
