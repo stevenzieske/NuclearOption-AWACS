@@ -90,6 +90,7 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
   const [threat, setThreat] = useStored('awacs.threat', THREAT);
   const [merge, setMerge] = useStored('awacs.merge', MERGE);
   const [varied, setVaried] = useStored('awacs.varied', true);
+  const [metric, setMetric] = useStored('awacs.callsMetric', false);
   const pick = useRef(picker()).current;
   const [problem, setProblem] = useState('');
   const [said, setSaid] = useState('');
@@ -104,7 +105,7 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
   const cabin = useRef(new Map<number, AudioBuffer>());
   const heard = useRef<number[]>([]);
   // What the queue reads when a call's turn comes, which may be after this render.
-  const setup: Setup = { you, us, bullseye, off, every, hold, ground, checkin: true, tower: true, bingo: bingo / 100, tripwire: tripwire.on ? tripwire.miles : undefined, threat, merge, vary: varied ? pick : undefined };
+  const setup: Setup = { metric, you, us, bullseye, off, every, hold, ground, checkin: true, tower: true, bingo: bingo / 100, tripwire: tripwire.on ? tripwire.miles : undefined, threat, merge, vary: varied ? pick : undefined };
   const now = useRef({ picture, setup, voice, token, levels, urgency, texts });
   now.current = { picture, setup, voice, token, levels, urgency, texts };
 
@@ -493,6 +494,7 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
           </div>
           {check('Vary the small talk', 'Check-in, tower and reply lines are worded a little differently each time, with greetings by your clock. Tactical calls stay the same.', varied, setVaried)}
           {check('Sound more urgent on urgent calls', 'Threat, missile and merged calls are spoken faster and with more energy. Off, every call sounds calm.', urgency, setUrgency)}
+          {check('Metric units in calls', 'Calls in kilometres, metres and km/h, as on a metric HUD. Off, nautical miles, feet and knots. The distances set below stay in nautical miles.', metric, setMetric)}
           <label class="field">
             <span class="field-label" title="How the controller addresses you.">Your callsign</span>
             <input class="input" defaultValue={you} maxLength={30} onChange={(e) => setYou((e.currentTarget.value = e.currentTarget.value.trim() || 'Viper one one'))} />

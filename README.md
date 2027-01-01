@@ -204,6 +204,8 @@ The voice service makes their 48 lines one at a time while the voice is on, abou
 
 **Settings** on the scope picks the voice (with **Play** to try it), volume, background sounds, callsigns, urgent delivery, how often the picture is repeated, the threat, merged and tripwire distances, the bingo fuel and whether the small talk varies. Every type of call can be switched off.
 
+**Metric units in calls** says distances in kilometres, altitudes in metres ("altitude three thousand", "low, three hundred metres") and speed in km/h, for a metric HUD. It is separate from the scope's **Metric units** under Display. The distances you set and the background chatter stay in nautical miles and feet. Not tried in flight yet.
+
 ## Without the start script
 
 On Linux the launch option is then `WINEDLLOVERRIDES="winhttp=n,b" %command%`; on Windows it stays empty. **Start scope** in the main menu only works with the script.

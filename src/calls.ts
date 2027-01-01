@@ -1,5 +1,5 @@
 // What the controller says, and when. Positions come only from the picture the scope holds, so a call never knows more than the screen.
-// Brevity wording after ATP 1-02.1; distances are always nautical miles and feet, as on the radio.
+// Brevity wording after ATP 1-02.1; nautical miles, feet and knots as on the radio, or metric where the setup asks for it.
 import { aspect, bearing, braa, groups, isAir, type Picture, type Point, type Track } from './scope.ts';
 
 export type Kind = 'missile' | 'threat' | 'merged' | 'tripwire' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'weapon' | 'splash' | 'sam' | 'ground' | 'checkin' | 'tower' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer' | 'drop' | 'mine' | 'sunrise' | 'sunset' | 'test' | 'home' | 'again';
@@ -10,7 +10,8 @@ export type Ask = 'bogey' | 'declare' | 'picture' | 'home' | 'again';
 /** at: mission time it came up, for the calls that go out of date while they wait. */
 /** text: what 'again' repeats. */
 export type Call = { kind: Kind; ids: number[]; step?: Step; at?: number; text?: string };
-/** bullseye null: every position is bra from you. off: calls not to make. every: the picture again after minutes ± spread.
+/** metric: kilometres, metres and km/h instead of nautical miles, feet and knots.
+ * bullseye null: every position is bra from you. off: calls not to make. every: the picture again after minutes ± spread.
  * checkin: a radio check when you spawn and the check-in once airborne, before any picture; 'mine' is your side of it.
  * tower: taxi, takeoff and landing at your side's airbases, and the handoffs to and from the controller.
  * bingo: the share of fuel left at which you call bingo.
@@ -18,7 +19,7 @@ export type Call = { kind: Kind; ids: number[]; step?: Step; at?: number; text?:
  * tripwire: miles from you; a hostile group crossing that line is called.
  * vary: picks one of several wordings for a line of small talk; without it the first is said. hour: your clock, for greetings.
  * hold: say nothing yet (bullseye off and not spawned, so there is nothing to measure from). */
-export type Setup = { you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number }; hold?: boolean; ground?: boolean; checkin?: boolean; tower?: boolean; bingo?: number; tripwire?: number; threat?: number; merge?: number; vary?: (line: string, count: number) => number; hour?: number };
+export type Setup = { metric?: boolean; you: string; us: string; bullseye: Point | null; off?: Kind[]; every?: { minutes: number; spread: number }; hold?: boolean; ground?: boolean; checkin?: boolean; tower?: boolean; bingo?: number; tripwire?: number; threat?: number; merge?: number; vary?: (line: string, count: number) => number; hour?: number };
 /** started: the opening picture was called. pictured: mission time of the last one; roll: -1 to 1, where in the spread the next falls. */
 export type Memory = { /** The controller's last line, for say again. */
   said?: string; mission: number; time: number; started: boolean; pictured: number; roll: number; known: Set<number>; threats: Set<number>; merged: Set<number>; tripped: Set<number>; missiles: Set<number>;
@@ -69,18 +70,28 @@ const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 
 const digits = (n: number, width = 1) => [...String(n).padStart(width, '0')].map((d) => DIGITS[Number(d)]).join(' ');
 const number = (n: number) => (n < 20 ? SMALL[n] : n < 100 ? [TENS[Math.floor(n / 10)], n % 10 ? SMALL[n % 10] : ''].join(' ').trim() : digits(n));
 const heading = (degrees: number) => digits(Math.round(degrees) % 360 || 360, 3);
-const THREE = new RegExp(`\\b(?:${DIGITS.join('|')})(?: (?:${DIGITS.join('|')})){2}\\b`, 'g');
+const THREE = new RegExp(`\\b(?:${DIGITS.join('|')})(?: (?:${DIGITS.join('|')})){2,}\\b`, 'g');
 /** A call as it is shown: what is said figure by figure, a bearing above all, stands there as 030. */
 export const written = (text: string) => text.replace(THREE, (said) => said.split(' ').map((word) => DIGITS.indexOf(word)).join(''));
 const cardinal = (degrees: number) => ['north', 'north east', 'east', 'south east', 'south', 'south west', 'west', 'north west'][Math.round(degrees / 45) % 8];
-function height(metres: number) {
+/** A distance in miles, in the unit of the calls. */
+const inUnit = (distance: number, setup: Setup) => (setup.metric ? distance * 1.852 : distance);
+const unit = (setup: Setup, count: number) => `${setup.metric ? 'kilometre' : 'mile'}${count > 1 ? 's' : ''}`;
+function height(metres: number, setup: Setup) {
+  if (setup.metric) {
+    // Hundreds close to the ground, half thousands higher up: about as fine as thousands of feet.
+    const low = Math.round(metres / 100);
+    if (low < 10) return low < 1 ? 'low' : `low, ${SMALL[low]} hundred metres`;
+    const halves = Math.round(metres / 500);
+    return `altitude ${number(Math.floor(halves / 2))} thousand${halves % 2 ? ' five hundred' : ''}`;
+  }
   const thousands = Math.round(metres / 304.8);
   return thousands < 1 ? 'low' : `${thousands < 10 ? DIGITS[thousands].replace('niner', 'nine') : digits(thousands)} thousand`;
 }
 
-const position = (from: Point, to: Point) => {
+const position = (from: Point, to: Point, setup: Setup) => {
   const p = braa(from, to);
-  return `${heading(p.bearing)}, ${number(Math.round(p.miles))}`;
+  return `${heading(p.bearing)}, ${number(Math.round(inUnit(p.miles, setup)))}`;
 };
 const meOf = (picture: Picture) => (picture.me === null ? undefined : picture.tracks.get(picture.me));
 const hostiles = (picture: Picture) => [...picture.tracks.values()].filter((t) => t.side === 'hostile' && isAir(t) && !t.lost);
@@ -107,7 +118,7 @@ function ground(picture: Picture, setup: Setup): Track[][] {
 }
 
 /** A position without altitude or aspect, for what stands on the ground. */
-const spot = (picture: Picture, setup: Setup, t: Track) => (setup.bullseye ? `bullseye ${position(setup.bullseye, t)}` : `bra ${position(meOf(picture)!, t)}`);
+const spot = (picture: Picture, setup: Setup, t: Track) => (setup.bullseye ? `bullseye ${position(setup.bullseye, t, setup)}` : `bra ${position(meOf(picture)!, t, setup)}`);
 
 /** The brevity word for one of your weapons. */
 function release(picture: Picture, t: Track): string {
@@ -117,29 +128,29 @@ function release(picture: Picture, t: Track): string {
 
 const gone = (picture: Picture, id: number) => picture.tracks.get(id)?.removedAt !== undefined || !picture.tracks.has(id);
 
-/** Miles to stay away from a ground target: what the air defences at it reach, counted from the target. A radar
+/** Miles, not rounded, to stay away from a ground target: what the air defences at it reach, counted from the target. A radar
  * does not shoot, its launchers beside it do. */
 function keepOut(picture: Picture, target: Track): number {
   let out = 0;
   for (const t of picture.tracks.values()) {
     if (t.side !== 'hostile' || t.removedAt !== undefined || (t.reach ?? 0) < SAM_REACH) continue;
     const apart = miles(target, t);
-    if (apart <= SITE) out = Math.max(out, Math.ceil(apart + t.reach! / 1852 - 0.01));
+    if (apart <= SITE) out = Math.max(out, apart + t.reach! / 1852);
   }
   return out;
 }
 
 /** A target you asked about: whose it is, what it is, and unless jammed where and how it goes. */
-function describe(picture: Picture, t: Track): string {
+function describe(picture: Picture, t: Track, setup: Setup): string {
   const me = meOf(picture)!;
   const what = `${t.side === 'own' ? 'friendly' : t.side}, ${t.name}`;
   if (picture.jam > 0) return what;
   const flies = isAir(t) || t.kind === 'missile';
   const moving = t.heading !== undefined && (t.speed ?? 0) > 5;
   const turn = flies && moving ? `, ${aspect(t.heading!, t, me)}` : '';
-  const out = t.side === 'hostile' && !flies ? keepOut(picture, t) : 0;
-  const way = moving ? `, heading ${heading(t.heading!)}, speed ${number(Math.round((t.speed! * 3600) / 18520) * 10)}` : '';
-  return `${what}, bra ${position(me, t)}${flies ? `, ${height(t.alt)}` : ''}${turn}${way}${t.lost ? ', last known' : ''}${out ? `, stay outside ${number(out)} miles` : ''}`;
+  const out = t.side === 'hostile' && !flies ? Math.ceil(inUnit(keepOut(picture, t), setup) - 0.01) : 0;
+  const way = moving ? `, heading ${heading(t.heading!)}, speed ${number(Math.round((t.speed! * 3600) / (setup.metric ? 10000 : 18520)) * 10)}` : '';
+  return `${what}, bra ${position(me, t, setup)}${flies ? `, ${height(t.alt, setup)}` : ''}${turn}${way}${t.lost ? ', last known' : ''}${out ? `, stay outside ${number(out)} ${unit(setup, out)}` : ''}`;
 }
 
 /** Where a group is: from the bullseye, or bra from you with altitude and aspect. */
@@ -147,10 +158,10 @@ function where(picture: Picture, setup: Setup, t: Track, direct = false): string
   const me = meOf(picture);
   const many = groups(hostiles(picture)).find((g) => g.some((x) => x.id === t.id))?.length;
   const size = many ? `, ${number(many)} contacts` : '';
-  if (setup.bullseye && !(direct && me)) return `bullseye ${position(setup.bullseye, t)}, ${height(t.alt)}, hostile${size}`;
+  if (setup.bullseye && !(direct && me)) return `bullseye ${position(setup.bullseye, t, setup)}, ${height(t.alt, setup)}, hostile${size}`;
   const turn = t.heading === undefined || !me ? '' : aspect(t.heading, t, me);
   const way = turn && turn !== 'hot' ? ` ${cardinal(t.heading!)}` : '';
-  return `bra ${position(me!, t)}, ${height(t.alt)}${turn ? `, ${turn}${way}` : ''}, hostile${size}`;
+  return `bra ${position(me!, t, setup)}, ${height(t.alt, setup)}${turn ? `, ${turn}${way}` : ''}, hostile${size}`;
 }
 
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
@@ -209,7 +220,7 @@ function exchange(call: Call, picture: Picture, setup: Setup): string | null {
   if (call.step === 'mayday') {
     if (mine) return `Mayday, mayday, mayday, ${setup.you}, ejecting.`;
     const t = picture.tracks.get(call.ids[0]);
-    const at = !setup.hold && setup.bullseye && t && picture.jam === 0 ? ` bullseye ${position(setup.bullseye, t)},` : '';
+    const at = !setup.hold && setup.bullseye && t && picture.jam === 0 ? ` bullseye ${position(setup.bullseye, t, setup)},` : '';
     return `${setup.you}, ${setup.us}, copy mayday,${at} search and rescue notified.`;
   }
   if (setup.hold || !me || me.id !== call.ids[0]) return null;
@@ -217,7 +228,7 @@ function exchange(call: Call, picture: Picture, setup: Setup): string | null {
   const up = (picture.agl ?? Infinity) > AIRBORNE;
   if (up ? call.step === 'taxi' || call.step === 'takeoff' : call.step === 'rtb' || call.step === 'inbound') return null;
   /** The field your aircraft can land at, told from where you are. */
-  const home = () => (picture.home && picture.jam === 0 ? `, home plate ${position(me, picture.home)}` : '');
+  const home = () => (picture.home && picture.jam === 0 ? `, home plate ${position(me, picture.home, setup)}` : '');
   const open = `${setup.you}, ${call.kind === 'tower' ? 'Tower' : setup.us},`;
   const to = (whom: string) => `${whom}, ${setup.you},`;
   const hello = greeting(setup);
@@ -237,9 +248,9 @@ function exchange(call: Call, picture: Picture, setup: Setup): string | null {
         ? `${to(setup.us)} ${one(setup, 'radio', 'radio check.', 'how do you read?', `${hello}, radio check.`)}`
         : `${open} ${one(setup, 'radio reply', 'loud and clear.', 'read you five by five.', `${hello}, loud and clear.`)}`;
     case 'up': {
-      const angels = `angels ${digits(Math.max(1, Math.round(me.alt / 304.8)))}`;
+      const angels = setup.metric ? height(me.alt, setup) : `angels ${digits(Math.max(1, Math.round(me.alt / 304.8)))}`;
       if (mine) return `${to(setup.us)} ${one(setup, 'up', `checking in, airborne, ${angels}.`, `checking in, ${angels}.`, `${hello}, checking in, airborne, ${angels}.`)}`;
-      const from = setup.bullseye && picture.jam === 0 ? `, bullseye ${position(setup.bullseye, me)}` : '';
+      const from = setup.bullseye && picture.jam === 0 ? `, bullseye ${position(setup.bullseye, me, setup)}` : '';
       return `${open} ${one(setup, 'up reply', `radar contact${from}.`, `copy, radar contact${from}.`, `${hello}, radar contact${from}.`)}`;
     }
     case 'taxi': {
@@ -263,14 +274,14 @@ function exchange(call: Call, picture: Picture, setup: Setup): string | null {
       if (picture.vtol) {
         if (!picture.home) return null;
         if (!mine) return `${open} cleared to land.`;
-        const out = Math.max(1, Math.round(miles(me, picture.home)));
-        return `${to('Tower')} ${number(out)} mile${out > 1 ? 's' : ''} ${cardinal(bearing(picture.home, me))}, request landing.`;
+        const out = Math.max(1, Math.round(inUnit(miles(me, picture.home), setup)));
+        return `${to('Tower')} ${number(out)} ${unit(setup, out)} ${cardinal(bearing(picture.home, me))}, request landing.`;
       }
       const home = field(picture, 'landing');
       if (!home) return null;
       if (!mine) return `${open} ${home.runway ? `runway ${home.runway}, ` : ''}cleared to land.`;
-      const out = Math.max(1, Math.round(home.far));
-      return `${to('Tower')} ${number(out)} mile${out > 1 ? 's' : ''} ${cardinal(bearing(home.b, me))}, gear down, full stop.`;
+      const out = Math.max(1, Math.round(inUnit(home.far, setup)));
+      return `${to('Tower')} ${number(out)} ${unit(setup, out)} ${cardinal(bearing(home.b, me))}, gear down, full stop.`;
     }
     case 'parked':
       if (picture.vtol) return mine ? null : `${open} ${one(setup, 'parked', 'welcome back.', 'welcome home.', `${hello}, welcome back.`)}`;
@@ -334,8 +345,8 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
   if (asked && call.kind === 'declare') {
     const found = call.ids.flatMap((id) => picture.tracks.get(id) ?? []).slice(0, 3);
     if (!me || !found.length) return `${open} unable, no target.`;
-    if (found.length === 1) return `${open} ${describe(picture, found[0])}.`;
-    return `${open} ${number(found.length)} targets. ${found.map((t, i) => `Target ${number(i + 1)}, ${describe(picture, t)}.`).join(' ')}`;
+    if (found.length === 1) return `${open} ${describe(picture, found[0], setup)}.`;
+    return `${open} ${number(found.length)} targets. ${found.map((t, i) => `Target ${number(i + 1)}, ${describe(picture, t, setup)}.`).join(' ')}`;
   }
   if (call.kind === 'declare') {
     const t = picture.tracks.get(call.ids[0]);
@@ -353,12 +364,12 @@ export function say(call: Call, picture: Picture, setup: Setup): string | null {
   if (picture.jam > 0) return asked ? `${open} unable, we are being jammed.` : null;
   if (call.kind === 'home') {
     if (!me) return null;
-    return picture.home ? `${open} home plate, bra ${position(me, picture.home)}.` : `${open} unable, no airfield.`;
+    return picture.home ? `${open} home plate, bra ${position(me, picture.home, setup)}.` : `${open} unable, no airfield.`;
   }
   if (call.kind === 'faded') {
     const t = picture.tracks.get(call.ids[0]);
     const from = setup.bullseye ?? me;
-    return t?.lost && from ? `${setup.us}, group faded, ${setup.bullseye ? 'bullseye' : 'bra'} ${position(from, t)}.` : null;
+    return t?.lost && from ? `${setup.us}, group faded, ${setup.bullseye ? 'bullseye' : 'bra'} ${position(from, t, setup)}.` : null;
   }
   if (call.kind === 'sam') {
     const t = picture.tracks.get(call.ids[0]);

@@ -364,7 +364,7 @@ function App() {
                 />{' '}
                 Bullseye
               </label>
-              <label class="checkbox" title="Kilometres, metres and km/h on the scope. The radio always uses nautical miles and feet.">
+              <label class="checkbox" title="Kilometres, metres and km/h on the scope. The units of the radio calls are set in the controller settings.">
                 <input type="checkbox" checked={metric} onChange={(e) => setMetric(e.currentTarget.checked)} /> Metric units
               </label>
             </div>

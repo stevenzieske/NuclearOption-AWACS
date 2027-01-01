@@ -537,3 +537,31 @@ test('a call shows in the cockpit when it is chosen; say again follows the line 
   // Nothing to repeat: whatever was said in an earlier mission does not count.
   assert.ok(!inCockpit({ kind: 'again', ids: [] }, ['sam'], 'sam'));
 });
+
+const metric: Setup = { ...setup, metric: true };
+
+test('metric calls: kilometres, and the altitude in metres', () => {
+  const told = (alt: number, km = 74) => at(snap(0, [foe({ x: km * 1000, z: 0, alt })]), { kind: 'picture', ids: [] }, metric);
+  assert.equal(told(3100), 'Viper one one, Magic, picture, one group. Group one, bullseye zero niner zero, seventy four, altitude three thousand, hostile.');
+  assert.match(told(12400)!, /altitude twelve thousand five hundred, hostile/);
+  assert.match(told(320)!, /seventy four, low, three hundred metres, hostile/);
+  assert.match(told(30)!, /seventy four, low, hostile/);
+  assert.match(told(980)!, /altitude one thousand, hostile/);
+});
+
+test('metric calls: speed in km/h, shown as one figure past a thousand', () => {
+  let picture = newPicture();
+  for (const t of [0, 1, 2]) picture = step(picture, snap(t, [foe({ x: 0, z: 40000 - t * 340, alt: 3000 })]));
+  const said = say({ kind: 'declare', ids: [2], step: 'asked' }, picture, metric)!;
+  assert.match(said, /bra three six zero, thirty nine, altitude three thousand, hot, heading one eight zero, speed one two two zero\./);
+  assert.match(written(said), /bra 360, thirty nine, .*heading 180, speed 1220\./);
+});
+
+test('metric calls: how far to stay away, and your own altitude and distance', () => {
+  const site = foe({ kind: 'vehicle', z: 40000, alt: 0, reach: 20000 });
+  assert.match(at(snap(0, [site]), { kind: 'declare', ids: [2], step: 'asked' }, metric)!, /stay outside twenty kilometres/);
+  const up = snap(0, [], { units: [{ ...me, alt: 2900 }] });
+  assert.match(at(up, { kind: 'mine', ids: [1], step: 'up' }, metric)!, /checking in, airborne, altitude three thousand\./);
+  const out = snap(0, [], { home: { x: 5000, z: 0 }, vtol: true, agl: 100 });
+  assert.match(at(out, { kind: 'mine', ids: [1], step: 'inbound' }, metric)!, /five kilometres west, request landing/);
+});
