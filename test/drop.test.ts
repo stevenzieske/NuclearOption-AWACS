@@ -48,11 +48,26 @@ test('a rejoined run says what is due again', () => {
   assert.deepEqual(run([[42, { run: 1 }], [66, { run: 2 }], [67, { run: 2 }]]), ['One minute, Mesa.', '35 seconds.']);
 });
 
+test('an automatic drop asks the pilot for nothing', () => {
+  const auto = { auto: true, run: 1 };
+  assert.deepEqual(
+    run([[41, auto], [85, auto], [90.1, { ...auto, door: true }], [99.9, { ...auto, door: true }], [100.5, { ...auto, door: true, dropped: 1 }], [103, { ...auto, door: true, dropped: 2, done: true }]]),
+    ['One minute, Mesa.', 'Ramp opening.', 'Ten seconds.', 'Dropping, hold it steady.', 'Load clear.'],
+  );
+});
+
+test('a cancelled automatic drop is said once with its reason, and nothing after it', () => {
+  const off = { auto: true, run: 1, offTrack: true, cancel: 'too high' };
+  assert.deepEqual(run([[41, { auto: true, run: 1 }], [85, off], [86, off], [90.1, off], [99.9, off]]), ['One minute, Mesa.', 'Drop cancelled, too high.']);
+  // The next run may be cancelled for the same reason.
+  assert.deepEqual(run([[85, off], [86, { ...off, run: 2 }]]), ['Drop cancelled, too high.', 'Drop cancelled, too high.']);
+});
+
 test('selected targets are mentioned once', () => {
   assert.deepEqual(run([[10, { targets: true }], [11, { targets: true }]]), ['Deselect your targets.']);
 });
 
 test('every line of a run can be made in advance', () => {
-  assert.equal(new Set(dropTexts('Mesa')).size, 13);
+  assert.equal(new Set(dropTexts('Mesa')).size, 15);
   assert.ok(dropTexts('Mesa').includes('One minute, Mesa.'));
 });
