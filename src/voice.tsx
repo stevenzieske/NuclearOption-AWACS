@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ask, inCockpit, MERGE, newMemory, picker, say, THREAT, watch, written, type Ask, type Call, type Kind, type Setup } from './calls.ts';
-import { LEVELS, record, SOUNDS, transmit, type Levels } from './radio.ts';
+import { LEVELS, record, SOUNDS, transmit, type Levels, type Room } from './radio.ts';
 import { report, type Command } from './remote.ts';
+import { chatter, LINES, mentions, SEATS } from './room.ts';
 import { dropLine, dropTexts, newDropMemory } from './drop.ts';
 import type { Picture } from './scope.ts';
 import { speaker, retry } from './speaker.ts';
@@ -99,11 +100,19 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
   const saidKind = useRef<Kind>(undefined);
   const memory = useRef(newMemory());
   const audio = useRef<AudioContext | null>(null);
-  const last = useRef<AudioBuffer | null>(null);
+  // The other controllers' lines as far as they are made, and those last heard.
+  const cabin = useRef(new Map<number, AudioBuffer>());
+  const heard = useRef<number[]>([]);
   // What the queue reads when a call's turn comes, which may be after this render.
   const setup: Setup = { you, us, bullseye, off, every, hold, ground, checkin: true, tower: true, bingo: bingo / 100, tripwire: tripwire.on ? tripwire.miles : undefined, threat, merge, vary: varied ? pick : undefined };
   const now = useRef({ picture, setup, voice, token, levels, urgency, texts });
   now.current = { picture, setup, voice, token, levels, urgency, texts };
+
+  const room: Room = (seconds) => {
+    const { you, us } = now.current.setup;
+    const length = (line: number) => (mentions(LINES[line], [you, us]) ? undefined : cabin.current.get(line)?.duration);
+    return chatter(seconds, length, heard.current).map((h) => ({ ...h, buffer: cabin.current.get(h.line)! }));
+  };
 
   // Speaks a queue's calls into one audio output: the radio's, or the one for trying the voice.
   const into = (output: { current: AudioContext | null }) => async (call: Call, signal: AbortSignal) => {
@@ -143,10 +152,10 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
         clearTimeout(expiry.current);
         setTold(written(text));
       }
-      const other = last.current;
-      last.current = buffer;
       try {
-        await transmit(context, buffer, other, levels, signal);
+        // The cabin is behind the controller, not behind you or the tower.
+        const behind = speakerOf(call.kind, now.current.voice) === now.current.voice ? room : null;
+        await transmit(context, buffer, behind, levels, signal);
       } finally {
         // Also where something more urgent cut it off.
         if (shown) expiry.current = setTimeout(() => setTold(''), TEXT_STAYS);
@@ -221,6 +230,35 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
     return () => clearInterval(clock);
   }, [loadmaster, picture, voice, levels.volume]);
 
+  // The other controllers are made one line at a time while the voice is on. The service keeps them on disk and
+  // turns a line away while it has a call to make.
+  const noisy = levels.chatter > 0;
+  useEffect(() => {
+    const context = audio.current;
+    if (!on || !noisy || !token || !context) return;
+    const stop = new AbortController();
+    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    void (async () => {
+      const todo = [...LINES.keys()].filter((line) => !cabin.current.has(line));
+      while (todo.length && !stop.signal.aborted) {
+        const line = todo.shift()!;
+        const began = performance.now();
+        try {
+          const body = JSON.stringify({ text: LINES[line], voice: SEATS[line % SEATS.length].voice, kind: 'room' });
+          const reply = await fetch(`http://127.0.0.1:${PORT}/${token}`, { method: 'POST', body, signal: stop.signal });
+          if (!reply.ok) throw new Error(String(reply.status));
+          cabin.current.set(line, await context.decodeAudioData(await reply.arrayBuffer()));
+          // One that took long was made just now, not read from disk: the game gets the processor in between.
+          await wait(performance.now() - began > 300 ? 3000 : 20);
+        } catch {
+          todo.push(line);
+          await wait(5000);
+        }
+      }
+    })();
+    return () => stop.abort();
+  }, [on, noisy, token]);
+
   // Another feed, or no mission, starts the story over. What waits from before the first mission, a sunrise, stays.
   const flying = useRef(0);
   useEffect(() => {
@@ -274,7 +312,7 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
       const text = say({ kind: 'sunset', ids: [] }, now.current.picture, setup);
       const reply = await retry(() => post({ text, voice, kind: 'sunset' }), line.signal);
       if (!reply.ok) return;
-      const sound = await record(await context.decodeAudioData(await reply.arrayBuffer()), last.current, levels);
+      const sound = await record(await context.decodeAudioData(await reply.arrayBuffer()), room, levels);
       if (!over) await (await post({ watch: id, sound })).text();
     };
     void hold().catch(() => {});

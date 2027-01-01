@@ -1,5 +1,10 @@
 // How a call sounds in the headset: the radio effect and the background sounds, all made here.
 
+/** A colleague in the cabin, as chatter() in room.ts placed them. */
+export type Colleague = { buffer: AudioBuffer; at: number; from: number; seat: { rate: number; gain: number; lowpass: number } };
+/** The colleagues heard during a transmission of so many seconds. */
+export type Room = (seconds: number) => Colleague[];
+
 export const SOUNDS = [
   ['hiss', 'Radio static', 30],
   ['cabin', 'Cabin noise', 35],
@@ -24,9 +29,9 @@ function noise(ctx: BaseAudioContext, seconds: number, rumble = false) {
 
 /**
  * Plays one transmission and resolves when the call is over, or the signal stops it.
- * `other` is an earlier call, heard muffled as a colleague talking behind the controller.
+ * `room` has the other controllers, heard muffled through the controller's open microphone.
  */
-export function transmit(ctx: BaseAudioContext, voice: AudioBuffer, other: AudioBuffer | null, levels: Levels, signal: AbortSignal): Promise<void> {
+export function transmit(ctx: BaseAudioContext, voice: AudioBuffer, room: Room | null, levels: Levels, signal: AbortSignal): Promise<void> {
   const master = new GainNode(ctx, { gain: levels.volume / 100 });
   master.connect(ctx.destination);
   const at = ctx.currentTime + 0.02;
@@ -54,7 +59,14 @@ export function transmit(ctx: BaseAudioContext, voice: AudioBuffer, other: Audio
     // Aircraft run on 400 Hz power, and it can be heard.
     add(new OscillatorNode(ctx, { frequency: 400 }), levels.cabin * 0.00008, at, end);
   }
-  if (levels.chatter && other) add(loop(other), levels.chatter * 0.0025, at, end, filter('highpass', 300), filter('lowpass', 1100));
+  if (levels.chatter && room)
+    for (const { buffer, seat, at: late, from } of room(end - at)) {
+      const source = new AudioBufferSourceNode(ctx, { buffer, playbackRate: seat.rate });
+      chain(source, filter('highpass', 300), filter('lowpass', seat.lowpass), new GainNode(ctx, { gain: levels.chatter * 0.0032 * seat.gain }));
+      source.start(at + late, from);
+      source.stop(end);
+      sources.push(source);
+    }
   if (levels.click) for (const when of [at + 0.08, end - 0.12]) add(new AudioBufferSourceNode(ctx, { buffer: noise(ctx, 0.06) }), levels.click * 0.005, when, when + 0.06, filter('highpass', 400), filter('lowpass', 2800));
 
   return new Promise((resolve) => {
@@ -70,9 +82,9 @@ export function transmit(ctx: BaseAudioContext, voice: AudioBuffer, other: Audio
 }
 
 /** A transmission as a 16-bit WAV in base64, radio effects and volume included, for someone else to play later. */
-export async function record(voice: AudioBuffer, other: AudioBuffer | null, levels: Levels): Promise<string> {
+export async function record(voice: AudioBuffer, room: Room | null, levels: Levels): Promise<string> {
   const ctx = new OfflineAudioContext(1, Math.ceil((voice.duration + 0.5) * voice.sampleRate), voice.sampleRate);
-  void transmit(ctx, voice, other, levels, new AbortController().signal);
+  void transmit(ctx, voice, room, levels, new AbortController().signal);
   const samples = (await ctx.startRendering()).getChannelData(0);
   const wav = new DataView(new ArrayBuffer(44 + samples.length * 2));
   const text = (at: number, s: string) => [...s].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));

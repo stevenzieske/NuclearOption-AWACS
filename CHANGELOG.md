@@ -6,6 +6,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ### Changed
 
+- The background chatter is now a room of six other controllers saying calls of their own, each with a voice, pace and distance of their own, instead of your last call muffled and repeated. It is heard behind the controller only, not behind your own or the tower's transmissions. The voice service makes the lines in the background and keeps them in `voice/cache/`; the six voices are downloaded once (about 36 MB). Restart the voice service after updating.
 - The **AWACS** main menu button is now a row in a **Mods** window, shared with my other Nuclear Option mods, with an on/off switch for the mod. **Mods** is also on the settings screen, including from the pause menu of a mission, so the scope can be started in flight.
 
 ### Added

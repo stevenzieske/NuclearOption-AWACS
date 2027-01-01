@@ -194,6 +194,11 @@ The game saves the binding with your other ones. If you choose **Replace** for a
 - In a helicopter or another vertical lifter, the tower clears you to lift where you stand, without taxi or runway. Coming home, it answers when you have been more than 2 nm away and are back within 1 nm of your field, under 150 m and slower than about 100 knots.
 - A call that waited too long for its turn is left unsaid.
 - You and the tower have voices of their own.
+- Behind the controller you hear a room of six other controllers, quiet and muffled, each with a voice, pace and distance of their own. What they say is made up and says nothing about the enemy. *Crew chatter* sets how loud they are; 0 switches them off.
+
+### The other controllers
+
+The voice service makes their 48 lines one at a time while the voice is on, about a second of processor time each with a pause of 3 s in between, and never while a call is being made. They are kept in `voice/cache/` (about 7 MB), so this happens once; delete the folder to have them made again. Until six lines are ready the room stays silent. Their six voices are about 36 MB more to download on the first run, which needs the internet.
 
 ### Settings
 
