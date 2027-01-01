@@ -96,16 +96,16 @@ Windows:
 
 `WINEDLLOVERRIDES` lets Proton load BepInEx; Windows does not need it.
 
-The script starts nothing by itself. It waits, as long as the game runs, for the **AWACS** button in the game's main menu.
+The script starts nothing by itself. It waits, as long as the game runs, for **Start scope** under **Mods** in the game's main menu.
 
 ### 4. Start it
 
-1. Start the game and press **AWACS** in the main menu, below **Workshop** (or below **Loadout Presets**, if you have that mod). The start script then writes the token to `dist/token.js`, starts the voice service and opens the scope, which connects by itself. The voice service downloads its model on its first run, which needs the internet once and takes a while.
+1. Start the game and press **Mods** in the main menu, below **Workshop**, then **Start scope** in the AWACS row. The start script then writes the token to `dist/token.js`, starts the voice service and opens the scope, which connects by itself. The voice service downloads its model on its first run, which needs the internet once and takes a while.
 2. Put the browser on your second screen.
 3. Press **Start voice** on the scope.
 4. To skip that click from now on, let this one page play sound. In Firefox: click the permissions icon left of the address and set **Autoplay** to **Allow Audio and Video**. Your general autoplay setting can stay as it is.
 
-The button says **AWACS: STARTING** after a click and **AWACS: CONNECTED** while a scope tab is open, greyed out once you have pressed it. A tab left open from before connects by itself: press the button once to start its voice. If it says **AWACS: NO START SCRIPT**, the launch option from step 3 is missing or points elsewhere.
+The button says **Starting** after a click and **Connected** while a scope tab is open, greyed out once you have pressed it. A tab left open from before connects by itself: press the button once to start its voice. The **On/Off** button beside it switches the whole mod off from the next game start. If it says **No start script**, the launch option from step 3 is missing or points elsewhere.
 
 A scope tab that is still connected is used again instead of opening a second one. After an update or a new build, the open tab reloads itself within a few seconds, unless a game, a recording or its replay is running. On Linux, with Firefox as the default browser, a new scope is a tab, and on KDE Plasma its window comes to the front, over the running game. On Windows it opens in the default browser, and a console window stays open while the game runs. The voice service stops with the game.
 
@@ -201,7 +201,7 @@ The game saves the binding with your other ones. If you choose **Replace** for a
 
 ## Without the start script
 
-On Linux the launch option is then `WINEDLLOVERRIDES="winhttp=n,b" %command%`; on Windows it stays empty. The **AWACS** button in the main menu only works with the script.
+On Linux the launch option is then `WINEDLLOVERRIDES="winhttp=n,b" %command%`; on Windows it stays empty. **Start scope** in the main menu only works with the script.
 
 1. Start the game, then run `uv run python serve.py` in the `voice` folder.
 2. Open `dist/index.html`.

@@ -41,6 +41,13 @@ public class Plugin : BaseUnityPlugin
         // Its own try: the bindings line does not depend on the rest.
         try { Binding.Patch(new HarmonyLib.Harmony(Info.Metadata.GUID), Logger.LogError); }
         catch (Exception e) { Logger.LogError("no AWACS menu line in the bindings: " + e.Message); }
+        var on = Config.Bind("General", "Enabled", true, "Off: the mod does nothing but keep its row under MODS. Applies after a restart.");
+        ModsHub.Register("AWACS", () => button?.Label ?? "START SCOPE", () => server != null && button.Usable, _ =>
+        {
+            button.Click();
+            return false;
+        }, on, on.Value);
+        if (!on.Value) return;
         try
         {
             server = new Server(Token());
@@ -72,6 +79,11 @@ public class Plugin : BaseUnityPlugin
 
     private void Update()
     {
+        try { ModsHub.Update(); }
+        catch (Exception e)
+        {
+            if (e.ToString() != buttonError) Logger.LogError(buttonError = e.ToString());
+        }
         if (server == null) return;
         // Every frame, or a press between two snapshots is missed.
         try { Menu(); }

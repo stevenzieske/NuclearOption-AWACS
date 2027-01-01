@@ -4,6 +4,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Changed
+
+- The **AWACS** main menu button is now a row in a **Mods** window, shared with my other Nuclear Option mods, with an on/off switch for the mod.
+
 ### Added
 
 - A loadmaster calls your air drops from the Flight Plan Manager mod: one minute, open the ramp, ten seconds, green light or no drop, load clear. Switch: *Loadmaster* in the controller settings.

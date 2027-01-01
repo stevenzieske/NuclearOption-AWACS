@@ -120,7 +120,7 @@ Each has its own switch in the settings; ground picture starts off. Nothing is s
 
 ## Start with the game
 
-`start.sh` (on Windows `start.bat`, not tested) as a Steam launch option starts nothing by itself. The mod's **AWACS** button in the main menu writes `BepInEx/config/NuclearOptionAwacs.start`; the script, which looks every second while the game runs, then starts the voice service, the scope page and the token. The mod cannot start them itself: under Proton it runs inside Wine. The line says `tab`, or `raise` while a browser is listening to the stream, so that no second scope opens. A closed tab closes its connection, which the mod notices at once. Without the script everything can still be started by hand.
+`start.sh` (on Windows `start.bat`, not tested) as a Steam launch option starts nothing by itself. The mod's **Start scope** button (AWACS row under **Mods** in the main menu, `mod/ModsHub.cs`) writes `BepInEx/config/NuclearOptionAwacs.start`; the script, which looks every second while the game runs, then starts the voice service, the scope page and the token. The mod cannot start them itself: under Proton it runs inside Wine. The line says `tab`, or `raise` while a browser is listening to the stream, so that no second scope opens. A closed tab closes its connection, which the mod notices at once. Without the script everything can still be started by hand.
 
 ## Check-in
 
