@@ -12,6 +12,14 @@ public static class Dial
         var turn = Math.Atan2(x, y) / (2 * Math.PI);
         return ((int)Math.Round(turn * count) % count + count) % count;
     }
+
+    /// <summary>What the cockpit box says, the page's problem first; empty or null: no box. heard: a scope has reported before.</summary>
+    public static string Box(bool connected, bool heard, string problem, string picture)
+    {
+        if (!connected) return heard ? "Scope not connected" : null;
+        if (string.IsNullOrEmpty(problem)) return picture;
+        return string.IsNullOrEmpty(picture) ? problem : problem + "\n" + picture;
+    }
 }
 
 public sealed class Grip

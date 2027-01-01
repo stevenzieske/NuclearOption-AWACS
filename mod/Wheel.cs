@@ -10,7 +10,7 @@ using UnityEngine;
 namespace NuclearOptionAwacs;
 
 /// <summary>
-/// The AWACS wheel and the text of the last picture, drawn over the game. The settings and texts live in the scope
+/// The AWACS wheel and the cockpit text (status and last picture), drawn over the game. The settings and texts live in the scope
 /// page: the wheel sends it commands on the stream and shows what the page last reported.
 /// </summary>
 internal sealed class Wheel
@@ -45,7 +45,7 @@ internal sealed class Wheel
     public Wheel(ConfigFile config, Action<string> send)
     {
         this.send = send;
-        panel = config.Bind("Menu", "PictureText", true, "The last picture call as text, top right.");
+        panel = config.Bind("Menu", "PictureText", true, "The last picture call and the scope's status messages as text, top right.");
     }
 
     private bool Connected => Time.unscaledTime - heard < Fresh;
@@ -82,7 +82,9 @@ internal sealed class Wheel
     /// <summary>Every frame. flying: in a mission, so there is something to ask and set.</summary>
     public void Update(bool flying)
     {
-        readout.Show(flying && panel.Value && Connected && !Away ? (string)state["picture"] : null);
+        readout.Show(flying && panel.Value && !Away
+            ? Dial.Box(Connected, !float.IsNegativeInfinity(heard), (string)state["problem"], (string)state["picture"])
+            : null);
         if (!flying || Away || NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField || (!grip.Open && RadialMenuMain.IsInUse()))
         {
             grip.Close(Binding.Held);
