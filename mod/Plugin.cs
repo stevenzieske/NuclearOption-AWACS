@@ -225,6 +225,7 @@ public class Plugin : BaseUnityPlugin
             ["ejected"] = ejected,
             ["mud"] = mud,
             ["singer"] = singer,
+            ["drop"] = FlightPlan.Drop(wheel.Loadmaster),
             ["seekers"] = seekers,
             // Height above the ground: the check-in waits until you are in the air.
             ["agl"] = agl == null ? (double?)null : Math.Round(agl.Value, 1),

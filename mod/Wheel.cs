@@ -50,6 +50,9 @@ internal sealed class Wheel
 
     private bool Connected => Time.unscaledTime - heard < Fresh;
 
+    /// <summary>The page calls air drops: its voice is on and the loadmaster is not switched off.</summary>
+    public bool Loadmaster => Connected && On("voiceOn") && !(state["off"] is JArray off && off.Any(kind => (string)kind == "drop"));
+
     /// <summary>What the page reports: the parts it has, merged; another page starts over.</summary>
     public void Heard(string report)
     {

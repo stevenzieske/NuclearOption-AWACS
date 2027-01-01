@@ -2,7 +2,7 @@
 // Brevity wording after ATP 1-02.1; distances are always nautical miles and feet, as on the radio.
 import { aspect, bearing, braa, groups, isAir, type Picture, type Point, type Track } from './scope.ts';
 
-export type Kind = 'missile' | 'threat' | 'merged' | 'tripwire' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'weapon' | 'splash' | 'sam' | 'ground' | 'checkin' | 'tower' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer' | 'mine' | 'sunrise' | 'sunset' | 'test' | 'home' | 'again';
+export type Kind = 'missile' | 'threat' | 'merged' | 'tripwire' | 'bogey' | 'declare' | 'picture' | 'new' | 'faded' | 'weapon' | 'splash' | 'sam' | 'ground' | 'checkin' | 'tower' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer' | 'drop' | 'mine' | 'sunrise' | 'sunset' | 'test' | 'home' | 'again';
 /** step: which line of an exchange; ids then hold your aircraft. */
 export type Step = 'radio' | 'up' | 'taxi' | 'takeoff' | 'handoff' | 'rtb' | 'inbound' | 'parked' | 'bingo' | 'winchester' | 'mayday' | 'mud' | 'singer' | Ask | 'asked';
 /** What you can ask the controller for. */
@@ -33,7 +33,7 @@ export type Memory = { /** The controller's last line, for say again. */
   landed: number | null; mayday: number | null; bingo: number | null; armed: number | null; mud: Map<number, number>; singers: Set<number> };
 
 /** Lower goes first; the first two also cut off what is being said. */
-export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, tripwire: 3, bogey: 3, declare: 3, weapon: 3, splash: 3, sam: 2, picture: 4, ground: 4, checkin: 3, tower: 3, mine: 3, bingo: 3, winchester: 3, mayday: 1, mud: 3, singer: 3, new: 5, faded: 6, sunrise: 2.5, sunset: 2.5, test: 3, home: 3, again: 3 };
+export const PRIORITY: Record<Kind, number> = { missile: 0, threat: 1, merged: 2, tripwire: 3, bogey: 3, declare: 3, weapon: 3, splash: 3, sam: 2, picture: 4, ground: 4, checkin: 3, tower: 3, mine: 3, bingo: 3, winchester: 3, mayday: 1, mud: 3, singer: 3, drop: 1, new: 5, faded: 6, sunrise: 2.5, sunset: 2.5, test: 3, home: 3, again: 3 };
 
 /** Where a call stands in the queue: your own mayday goes with the answer to it, ahead of the rest. The handoff and
  * check-in come before anything the controller tells, save a missile. */

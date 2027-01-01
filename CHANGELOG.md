@@ -4,6 +4,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Added
+
+- A loadmaster calls your air drops from the Flight Plan Manager mod: one minute, open the ramp, ten seconds, green light or no drop, load clear. Switch: *Loadmaster* in the controller settings.
+
 ## [0.2.0] - 2026-12-30
 
 ### Added

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { ask, inCockpit, MERGE, newMemory, picker, say, THREAT, watch, written, type Ask, type Call, type Kind, type Setup } from './calls.ts';
 import { LEVELS, record, SOUNDS, transmit, type Levels } from './radio.ts';
 import { report, type Command } from './remote.ts';
+import { dropLine, dropTexts, newDropMemory } from './drop.ts';
 import type { Picture } from './scope.ts';
 import { speaker, retry } from './speaker.ts';
 import { useStored } from './stored.ts';
@@ -33,6 +34,7 @@ const CALLS: [Kind, string, string][] = [
   ['mayday', 'Mayday', 'Your mayday when you eject in the air, and the answer to it.'],
   ['mud', 'Mud', 'You report an enemy ground radar targeting you.'],
   ['singer', 'Singer', 'You report a radar-guided missile launched at you from the surface.'],
+  ['drop', 'Loadmaster', 'Calls your air drop from the flight plan mod: one minute, open the ramp, ten seconds, green light.'],
   ['mine', 'My side of the radio', 'Speaks your own lines, such as the check-in and your reports. Without it you only hear the answers.'],
   ['sunrise', 'Sunrise', 'Said when the controller comes on station.'],
   ['sunset', 'Sunset', 'Said when the controller leaves: voice stopped, scope closed or mission over.'],
@@ -40,7 +42,8 @@ const CALLS: [Kind, string, string][] = [
 
 // Every call that can stand as text in the cockpit: those above, and the ones that have no switch of their own there.
 const TEXTS: [Kind, string, string][] = [
-  ...CALLS,
+  // The loadmaster speaks on the intercom, and the flight plan mod shows the drop itself.
+  ...CALLS.filter(([kind]) => kind !== 'drop'),
   ['ground', 'Ground picture', 'The groups of hostile ground units.'],
   ['tripwire', 'Tripwire', 'The early warning at the tripwire distance.'],
   ['bogey', 'Bogey dope', 'The answer to your bogey dope.'],
@@ -63,6 +66,7 @@ const stamped = (calls: Call[], at: number) => calls.map((call) => ({ ...call, a
 function speakerOf(kind: Kind, controller: string) {
   const female = controller === 'mary' || controller === 'eve';
   if (kind === 'mine') return female ? 'michael' : 'eve';
+  if (kind === 'drop') return female ? 'george' : 'mary';
   return kind === 'tower' ? (female ? 'george' : 'mary') : controller;
 }
 
@@ -167,6 +171,55 @@ export function Voice({ picture, request, command, live, beat, feed, bullseye, h
     void spare.current.resume();
     trial.current!.add([call]);
   };
+
+  // The loadmaster: on the intercom, beside the radio's queue, as a release can not wait its turn.
+  const drop = picture.drop;
+  const loadmaster = on && !off.includes('drop');
+  const dropped = useRef(newDropMemory());
+  const lines = useRef(new Map<string, Promise<AudioBuffer>>());
+  const line = (text: string) => {
+    const speaker_ = speakerOf('drop', voice);
+    const key = `${speaker_} ${text}`;
+    let made = lines.current.get(key);
+    if (!made) {
+      made = fetch(`http://127.0.0.1:${PORT}/${token}`, { method: 'POST', body: JSON.stringify({ text, voice: speaker_, kind: 'picture' }) }).then(async (reply) => {
+        if (!reply.ok) throw new Error(String(reply.status));
+        return audio.current!.decodeAudioData(await reply.arrayBuffer());
+      });
+      // One that failed is asked for again.
+      made.catch(() => lines.current.delete(key));
+      lines.current.set(key, made);
+    }
+    return made;
+  };
+  useEffect(() => {
+    if (loadmaster && token && drop) for (const text of dropTexts(drop.point)) void line(text).catch(() => {});
+  }, [loadmaster, token, voice, drop?.point]);
+  const playing = useRef<AudioBufferSourceNode | null>(null);
+  useEffect(() => {
+    if (!loadmaster || !drop || picture.paused) return;
+    // Between two pictures the clock runs on by itself.
+    const at = performance.now();
+    const tick = () => {
+      const text = dropLine(dropped.current, drop, picture.time + Math.min(1, (performance.now() - at) / 1000));
+      if (!text) return;
+      void line(text)
+        .then((buffer) => {
+          const context = audio.current!;
+          const source = context.createBufferSource();
+          const gain = context.createGain();
+          source.buffer = buffer;
+          gain.gain.value = levels.volume / 100;
+          source.connect(gain).connect(context.destination);
+          playing.current?.stop();
+          (playing.current = source).start();
+        })
+        .catch(() => setProblem('No voice: is the voice service running?'));
+    };
+    tick();
+    const clock = setInterval(tick, 100);
+    return () => clearInterval(clock);
+  }, [loadmaster, picture, voice, levels.volume]);
 
   // Another feed, or no mission, starts the story over. What waits from before the first mission, a sunrise, stays.
   const flying = useRef(0);
