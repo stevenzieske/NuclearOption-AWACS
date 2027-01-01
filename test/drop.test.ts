@@ -37,11 +37,22 @@ test('a go-around is called again, its release time moving smoothly', () => {
   assert.deepEqual(run(moments), ['One minute, Mesa.', 'Ten seconds.', 'No drop, no drop.', 'One minute, Mesa.', 'Ten seconds.', 'Green light!']);
 });
 
+test('a run joined after the minute says how long is left', () => {
+  assert.deepEqual(run([[68, { door: true, run: 1 }], [69, { door: true, run: 1 }]]), ['30 seconds.']);
+  assert.deepEqual(run([[79, { run: 1 }]]), ['20 seconds.']);
+  // Not just before the ramp is due.
+  assert.deepEqual(run([[83, { run: 1 }]]), []);
+});
+
+test('a rejoined run says what is due again', () => {
+  assert.deepEqual(run([[42, { run: 1 }], [66, { run: 2 }], [67, { run: 2 }]]), ['One minute, Mesa.', '35 seconds.']);
+});
+
 test('selected targets are mentioned once', () => {
   assert.deepEqual(run([[10, { targets: true }], [11, { targets: true }]]), ['Deselect your targets.']);
 });
 
 test('every line of a run can be made in advance', () => {
-  assert.equal(new Set(dropTexts('Mesa')).size, 6);
+  assert.equal(new Set(dropTexts('Mesa')).size, 13);
   assert.ok(dropTexts('Mesa').includes('One minute, Mesa.'));
 });

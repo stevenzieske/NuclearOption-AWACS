@@ -144,7 +144,7 @@ The scope speaks through a small service on your computer (Pocket TTS, on the CP
 | SAM | you come within reach of an air defence |
 | Ground picture | with the picture, off until ticked |
 
-With the [Flight Plan Manager](https://github.com/stevenzieske/NuclearOption-FlightPlan) mod, a loadmaster in a voice of their own calls your air drops on the intercom: "one minute", "open the ramp", "ten seconds", "green light" or "no drop", "load clear". Switch it with *Loadmaster* in the controller settings. Not tried in flight yet.
+With the [Flight Plan Manager](https://github.com/stevenzieske/NuclearOption-FlightPlan) mod, a loadmaster in a voice of their own calls your air drops on the intercom: "one minute", "open the ramp", "ten seconds", "green light" or "no drop", "load clear". With a current Flight Plan Manager the calls come only while you are on a run at the point, and a late run hears how many seconds are left. Switch it with *Loadmaster* in the controller settings. Not tried in flight yet.
 
 You report these yourself, and the controller answers:
 
