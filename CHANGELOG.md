@@ -6,7 +6,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ### Changed
 
-- The **AWACS** main menu button is now a row in a **Mods** window, shared with my other Nuclear Option mods, with an on/off switch for the mod.
+- The **AWACS** main menu button is now a row in a **Mods** window, shared with my other Nuclear Option mods, with an on/off switch for the mod. **Mods** is also on the settings screen, including from the pause menu of a mission, so the scope can be started in flight.
 
 ### Added
 

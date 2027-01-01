@@ -96,11 +96,11 @@ Windows:
 
 `WINEDLLOVERRIDES` lets Proton load BepInEx; Windows does not need it.
 
-The script starts nothing by itself. It waits, as long as the game runs, for **Start scope** under **Mods** in the game's main menu.
+The script starts nothing by itself. It waits, as long as the game runs, for **Start scope** under **Mods** in the game's main menu or settings.
 
 ### 4. Start it
 
-1. Start the game and press **Mods** in the main menu, below **Workshop**, then **Start scope** in the AWACS row. The start script then writes the token to `dist/token.js`, starts the voice service and opens the scope, which connects by itself. The voice service downloads its model on its first run, which needs the internet once and takes a while.
+1. Start the game and press **Mods** in the main menu, below **Workshop** (or in the settings, below **Tacview**, also from the pause menu of a mission), then **Start scope** in the AWACS row. The start script then writes the token to `dist/token.js`, starts the voice service and opens the scope, which connects by itself. The voice service downloads its model on its first run, which needs the internet once and takes a while.
 2. Put the browser on your second screen.
 3. Press **Start voice** on the scope.
 4. To skip that click from now on, let this one page play sound. In Firefox: click the permissions icon left of the address and set **Autoplay** to **Allow Audio and Video**. Your general autoplay setting can stay as it is.
