@@ -56,6 +56,12 @@ test('an automatic drop asks the pilot for nothing', () => {
   );
 });
 
+test('a second automatic run says "dropping" only once another item is out', () => {
+  const rest = { auto: true, run: 2, door: true, dropped: 1, items: 3 };
+  assert.deepEqual(run([[90.1, rest], [99.9, rest], [100.5, { ...rest, dropped: 2 }]]), ['Ten seconds.', 'Dropping, hold it steady.']);
+  assert.deepEqual(run([[90.1, rest], [99.9, rest]]), ['Ten seconds.']);
+});
+
 test('a cancelled automatic drop is said once with its reason, and nothing after it', () => {
   const off = { auto: true, run: 1, offTrack: true, cancel: 'too high' };
   assert.deepEqual(run([[41, { auto: true, run: 1 }], [85, off], [86, off], [90.1, off], [99.9, off]]), ['One minute, Mesa.', 'Drop cancelled, too high.']);

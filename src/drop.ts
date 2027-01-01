@@ -3,8 +3,8 @@
 /** What the flight plan mod tells about the drop being flown; release is in mission time. With auto it opens the door and drops by itself, unless cancel says why not. */
 export type DropCue = { point: string; cargo: string; items: number; dropped: number; release: number; door: boolean; doorLead: number; offTrack: boolean; targets: boolean; done: boolean; run?: number; auto?: boolean; cancel?: string | null };
 
-export type DropMemory = { point: string; run?: number; said: Set<string> };
-export const newDropMemory = (): DropMemory => ({ point: '', said: new Set() });
+export type DropMemory = { point: string; run?: number; /** Items out when the run began: a later run at the same point drops the rest. */ before: number; said: Set<string> };
+export const newDropMemory = (): DropMemory => ({ point: '', before: 0, said: new Set() });
 
 const ONE = (point: string) => `One minute, ${point}.`;
 const RAMP = 'Open the ramp.';
@@ -27,7 +27,10 @@ export function dropLine(memory: DropMemory, cue: DropCue, now: number): string 
   if (cue.point !== memory.point || (memory.said.has('go') && left > 10)) memory.said = new Set();
   memory.point = cue.point;
   // The flight plan mod sends a cue only during a run and counts them: a rejoined one says again what is due.
-  if (cue.run !== memory.run) for (const key of ['one', 'ramp', 'ten', 'go', 'clear', 'cancel']) memory.said.delete(key);
+  if (cue.run !== memory.run) {
+    for (const key of ['one', 'ramp', 'ten', 'go', 'clear', 'cancel']) memory.said.delete(key);
+    memory.before = cue.dropped;
+  }
   memory.run = cue.run;
   const once = (key: string, text: string) => (memory.said.has(key) ? undefined : (memory.said.add(key), text));
   if (cue.done) return once('clear', CLEAR);
@@ -35,7 +38,7 @@ export function dropLine(memory: DropMemory, cue: DropCue, now: number): string 
   memory.said.delete('cancel');
   if (cue.targets && !memory.said.has('targets')) return once('targets', 'Deselect your targets.');
   // Only once something is out: until then it can still be cancelled.
-  if (cue.auto && left <= 0.3) return cue.dropped > 0 ? once('go', DROPPING) : undefined;
+  if (cue.auto && left <= 0.3) return cue.dropped > memory.before ? once('go', DROPPING) : undefined;
   if (left < -2) return;
   if (left <= 0.3) return once('go', cue.door && !cue.offTrack ? GREEN : NO);
   // A later call ends the chance for an earlier one.
