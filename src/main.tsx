@@ -63,6 +63,7 @@ function App() {
   const replaying = useRef(false);
   const [request, setRequest] = useState<{ what: Ask }>();
   const [command, setCommand] = useState<Command>();
+  const [given, setGiven] = useState<unknown>();
   const shownMission = useRef(0);
 
   // Written by start.sh next to the page, so the token need not be typed. Without it, the field does the job.
@@ -138,6 +139,7 @@ function App() {
         else if (set === 'bulls' && typeof value === 'boolean') setBulls(value);
         else setCommand(what);
       },
+      SHARED ? undefined : setGiven,
     );
   }, [token, attempt]);
 
@@ -344,7 +346,7 @@ function App() {
               <button class="btn btn-sm btn-primary">Connect</button>
             </form>
           )}
-          {!SHARED && <Voice picture={picture} request={request} command={command} live={reports} beat={beat} feed={feed} bullseye={eye} hold={!bulls && !me} token={token} />}
+          {!SHARED && <Voice picture={picture} request={request} command={command} given={given} live={reports} beat={beat} feed={feed} bullseye={eye} hold={!bulls && !me} token={token} />}
           <section class="card">
             <h2 class="panel-title">Display</h2>
             <div class="checks">
@@ -364,7 +366,7 @@ function App() {
                 />{' '}
                 Bullseye
               </label>
-              <label class="checkbox" title="Kilometres, metres and km/h on the scope. The units of the radio calls are set in the controller settings.">
+              <label class="checkbox" title="Kilometres, metres and km/h on the scope. The units of the radio calls are set in the game, under MODS.">
                 <input type="checkbox" checked={metric} onChange={(e) => setMetric(e.currentTarget.checked)} /> Metric units
               </label>
             </div>

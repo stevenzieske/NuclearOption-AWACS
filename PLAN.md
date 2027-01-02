@@ -59,7 +59,20 @@ General UI (top bar, settings, buttons, dialogs, status bar) follows the T-Rext 
 
 ## Wheel and picture text in the game
 
-Built 2026-12-28, not yet tried in flight. The mod builds its wheel from the parts of the game's own radial menu (same place, ring, colours and font), binds it through an input action of its own (id 9000, added to Rewired before it starts), which is one line in the game's bindings screen, and shows the last picture call as a third box of the HUD's weapon panel. The box also carries the page's status messages, above the call, and says "Scope not connected" after a scope that had reported stops. The wheel needs that game menu, so it opens only where the game has one. Settings and call texts live in the page: the wheel sends commands on the stream (`ask` events, which phones never get), and the page reports its state and the picture text back by `POST` to the mod, with the same token, `Origin` and `Host` checks, at most 4 KB. The mod drops a page it has not heard for 12 s. The mod still changes nothing in the game beyond holding the view still while the wheel is open.
+Built 2026-12-28, not yet tried in flight. The mod builds its wheel from the parts of the game's own radial menu (same place, ring, colours and font), binds it through an input action of its own (id 9000, added to Rewired before it starts), which is one line in the game's bindings screen, and shows the last picture call as a third box of the HUD's weapon panel. The box also carries the page's status messages, above the call, and says "Scope not connected" after a scope that had reported stops. The wheel needs that game menu, so it opens only where the game has one. The controller's settings are the mod's (see *Settings*), so the wheel writes those itself; voice on or off, range, centre and bullseye are the page's: for them the wheel sends commands on the stream (`ask` events, which phones never get). The page reports its state and the picture text back by `POST` to the mod, with the same token, `Origin` and `Host` checks, at most 4 KB. The mod drops a page it has not heard for 12 s. The mod still changes nothing in the game beyond holding the view still while the wheel is open.
+
+## Settings
+
+`mod/Settings.cs` owns the controller's settings as config entries with their ranges and help; `mod/SettingsRows.cs` shows them behind the gear in the **Mods** window. Not yet tried in the game. The scope's own display settings, the token, sharing and recordings stay in the browser.
+
+- The mod publishes all of them as one kept `settings` event, at the start and on every change. The page checks each value (`src/settings.ts`) and keeps the last ones in `localStorage`, so that it goes on with them under an older mod.
+- Until `Imported` is true the event says `adopt`: the page posts what it had stored instead of applying the event. The mod takes only known keys, clamps numbers, cleans callsigns (30 characters, no control characters), fills only what is still at its default, and ignores later ones. No new port, endpoint or token.
+- Phones never get the event: the share service passes on only `map` and `state`.
+- **Play** is an `ask` command (`try`) to the page, which makes the sound.
+
+## The shared Mods window
+
+`mod/ModsHub.cs` is the same file in Flight Plan Manager and Loadout Presets. Each mod puts a row into `AppDomain` data under `stevenzieske.nuclearoption.mods.v1`, as an array of framework types. Element 6, which an older copy ignores and a newer one checks the length for, holds the settings behind the row's gear: an array each of tab, kind (`choice`, `step`, `text`, `button`), name, help, value, action and usable, as strings and delegates. A kind a copy does not know shows its name only.
 
 ## Calls
 
@@ -86,7 +99,7 @@ Rules:
 - Priority queue: `THREAT` interrupts, the rest wait. A call is rebuilt from current data right before it is spoken, and dropped if it is no longer true.
 - No repeats: per group, a new call only on a real change or after a set time.
 - Numbers are written out the radio way before synthesis ("zero niner zero").
-- A settings menu: voice, volume, background sounds, callsigns, urgent delivery on or off, each type of call on or off, the picture interval.
+- Settings in the game: voice, volume, background sounds, callsigns, urgent delivery on or off, each type of call on or off, the picture interval.
 
 **Player requests** (built 2026-12-28, not yet tried in flight): `BOGEY DOPE`, `DECLARE` (your selected target in game) and `PICTURE`, by the wheel in the game. The mod sends an `ask` event on the stream; the scope speaks your line, then the answer. No answer before the check-in.
 

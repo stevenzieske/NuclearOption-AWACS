@@ -8,13 +8,18 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 - The background chatter is now a room of six other controllers saying calls of their own, each with a voice, pace and distance of their own, instead of your last call muffled and repeated. It is heard behind the controller only, not behind your own or the tower's transmissions. The voice service makes the lines in the background and keeps them in `voice/cache/`; the six voices are downloaded once (about 36 MB). Restart the voice service after updating.
 - The **AWACS** main menu button is now a row in a **Mods** window, shared with my other Nuclear Option mods, with an on/off switch for the mod. **Mods** is also on the settings screen, including from the pause menu of a mission, so the scope can be started in flight.
+- The controller's settings moved from the scope page into the game: the gear in the AWACS row under **Mods**. What you had set on the page is taken over the first time it connects. They are kept in the mod's config, and the wheel's switches for them work without the scope. Update the mod and the scope together.
 
 ### Added
 
-- *Metric units in calls* in the controller settings: distances in kilometres, altitudes in metres and speed in km/h, spoken and in the cockpit text. It is separate from the scope's *Metric units*, and off by default. The background chatter stays in nautical miles and feet, and so do the distances you set.
+- *Metric units in calls* in the settings: distances in kilometres, altitudes in metres and speed in km/h, spoken and in the cockpit text. It is separate from the scope's *Metric units*, and off by default. The background chatter stays in nautical miles and feet, and so do the distances you set.
 - The cockpit text box also shows the scope's status messages, such as "No voice: is the voice service running?", and "Scope not connected" after a connected scope stopped reporting.
-- A loadmaster calls your air drops from the Flight Plan Manager mod: one minute, open the ramp, ten seconds, green light or no drop, load clear. A run joined late is called with the seconds left. Switch: *Loadmaster* in the controller settings.
+- A loadmaster calls your air drops from the Flight Plan Manager mod: one minute, open the ramp, ten seconds, green light or no drop, load clear. A run joined late is called with the seconds left. Switch: *Loadmaster* in the settings.
 - On an automatic drop of the Flight Plan Manager mod the loadmaster says "ramp opening" and "dropping, hold it steady" instead of asking you, or "drop cancelled" with the reason.
+
+### Security
+
+- Phones get only the map and the contacts from the share service. Anything else the mod sends, such as the settings with your callsign, stays on the computer.
 
 ## [0.2.0] - 2026-12-30
 

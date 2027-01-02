@@ -50,14 +50,6 @@ aside form .input { flex: 1; }
 }
 /* A set height, as much as the window leaves, so what is below never moves when a call is said. */
 .voice .said { height: clamp(5em, 100vh - 750px, 14em); overflow-y: auto; }
-#voice-settings { margin: auto; }
-#voice-settings .modal-body { display: flex; flex-direction: column; gap: var(--space-3); }
-#voice-settings .panel-title { margin: 0; }
-#voice-settings .pick { display: flex; gap: var(--space-2); }
-#voice-settings .pick .input { flex: 1; min-width: 0; }
-#voice-settings .interval { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); }
-#voice-settings .interval .field { min-width: 0; margin: 0; }
-#voice-settings .interval .input { box-sizing: border-box; width: 100%; min-width: 0; }
 /* A low screen: tighter, so the right column still fits. */
 @media (max-height: 800px) and (min-width: 701px) {
   aside { gap: var(--space-2); padding: var(--space-2); }

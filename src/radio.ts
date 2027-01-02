@@ -5,16 +5,9 @@ export type Colleague = { buffer: AudioBuffer; at: number; from: number; seat: {
 /** The colleagues heard during a transmission of so many seconds. */
 export type Room = (seconds: number) => Colleague[];
 
-export const SOUNDS = [
-  ['hiss', 'Radio static', 30],
-  ['cabin', 'Cabin noise', 35],
-  ['chatter', 'Crew chatter', 25],
-  ['click', 'Squelch clicks', 50],
-] as const;
-export type Sound = (typeof SOUNDS)[number][0];
 /** 0 to 100 each. */
-export type Levels = Record<Sound, number> & { volume: number };
-export const LEVELS: Levels = { volume: 80, ...(Object.fromEntries(SOUNDS.map(([key, , start]) => [key, start])) as Record<Sound, number>) };
+export const LEVELS = { volume: 80, hiss: 30, cabin: 35, chatter: 25, click: 50 };
+export type Levels = typeof LEVELS;
 
 function noise(ctx: BaseAudioContext, seconds: number, rumble = false) {
   const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * seconds), ctx.sampleRate);

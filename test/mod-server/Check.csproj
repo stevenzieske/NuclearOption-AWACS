@@ -1,11 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Checks the mod's server without the game: run this project from the repo root. -->
+  <!-- Checks the mod's server and settings without running the game; BepInEx and Newtonsoft.Json come from its install. Run this project from the repo root. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
+    <GameDir Condition="'$(GameDir)' == '' And '$(OS)' == 'Windows_NT'">$(MSBuildProgramFiles32)\Steam\steamapps\common\Nuclear Option</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">$(HOME)/.local/share/Steam/steamapps/common/Nuclear Option</GameDir>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../mod/Server.cs" />
     <Compile Include="../../mod/Dial.cs" />
+    <Compile Include="../../mod/Settings.cs" />
+    <Reference Include="$(GameDir)/NuclearOption_Data/Managed/Newtonsoft.Json.dll" />
+    <Reference Include="$(GameDir)/NuclearOption_Data/Managed/UnityEngine.CoreModule.dll" />
+    <Reference Include="$(GameDir)/BepInEx/core/BepInEx.dll" />
   </ItemGroup>
 </Project>

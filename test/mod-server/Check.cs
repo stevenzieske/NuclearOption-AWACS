@@ -2,6 +2,8 @@ using System;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
+using BepInEx.Configuration;
+using Newtonsoft.Json.Linq;
 using NuclearOptionAwacs;
 
 const int port = 42681;
@@ -118,3 +120,42 @@ Check(blocked.Update(true, 1) == Grip.Act.Open, "after a block, the next press o
 blocked.Close(held: true);
 Check(blocked.Update(true, 2) == Grip.Act.None, "a button still down after a block opens nothing");
 server.Stop();
+
+// The controller's settings: what the page is told, and the one time it hands over its own.
+var folder = System.IO.Directory.CreateTempSubdirectory().FullName;
+Settings Load(string name) => new Settings(new ConfigFile(System.IO.Path.Combine(folder, name), true));
+var settings = Load("a.cfg");
+var sent = 0;
+settings.Changed += () => sent++;
+var start = JObject.Parse(settings.Json());
+Check((bool)start["adopt"] && (string)start["voice"] == "mary" && ((JArray)start["off"]).Count == 0 && start["texts"].ToString(Newtonsoft.Json.Formatting.None) == "[\"picture\"]" && (int)start["levels"]["volume"] == 80 && (int)start["threat"] == 15, "the page is told the defaults, and to hand over its own");
+settings.Threat.Value = 20;
+Check(sent == 1 && (int)JObject.Parse(settings.Json())["threat"] == 20, "a change is told");
+Check(!settings.Import("{\"page\":\"p\",\"voiceOn\":true}") && !settings.Import("{\"import\":5}") && (bool)JObject.Parse(settings.Json())["adopt"], "an ordinary report hands nothing over");
+Check(settings.Import("""
+{"page":"p","import":{"voice":"satan","you":" Cobra\u0007 two\n","us":"01234567890123456789012345678901234","levels":{"volume":900,"hiss":"5","cabin":12.4,"other":1},
+"off":["sam","nonsense",3],"texts":["threat"],"threat":99,"merge":-4,"bingo":1e999,"every":{"minutes":0.2,"spread":2.5},"tripwire":{"on":true,"miles":60},"varied":"no","urgency":false,"ground":1,"Enabled":false}}
+"""), "the page's settings are taken");
+var got = JObject.Parse(settings.Json());
+Check(sent == 2 && got["adopt"] == null, "once, told in one go");
+Check((string)got["voice"] == "mary" && (string)got["you"] == "Cobra two" && ((string)got["us"]).Length == 30, "only a known voice, and clean callsigns");
+Check((int)got["levels"]["volume"] == 100 && (int)got["levels"]["hiss"] == 30 && (int)got["levels"]["cabin"] == 12 && (int)got["merge"] == 1 && (int)got["bingo"] == 25, "numbers are kept in their range");
+Check((int)got["threat"] == 20, "what was set in the game stays");
+Check(got["off"].ToString(Newtonsoft.Json.Formatting.None) == "[\"sam\"]" && got["texts"].ToString(Newtonsoft.Json.Formatting.None) == "[\"threat\"]", "only known calls");
+Check((double)got["every"]["minutes"] == 1 && (double)got["every"]["spread"] == 2.5 && (bool)got["tripwire"]["on"] && (int)got["tripwire"]["miles"] == 60 && (bool)got["varied"] && !(bool)got["urgency"] && !(bool)got["ground"], "the rest, each of its type");
+Check(settings.Import("{\"import\":{\"bingo\":50}}") && (int)JObject.Parse(settings.Json())["bingo"] == 25 && sent == 2, "a later one is ignored");
+Check(JToken.DeepEquals(JObject.Parse(Load("a.cfg").Json()), got), "they are there after a restart");
+settings.Type(settings.You, "  ");
+Check(settings.You.Value == "Viper one one", "an empty callsign is the default");
+void Steps(int from, int by, int to)
+{
+    settings.Threat.Value = from;
+    Settings.StepMiles(settings.Threat, by);
+    Check(settings.Threat.Value == to, $"{from} nm steps to {to}");
+}
+Steps(9, 1, 10); Steps(10, 1, 15); Steps(12, 1, 15); Steps(12, -1, 10); Steps(15, -1, 10); Steps(10, -1, 9); Steps(2, -1, 2); Steps(200, 1, 200);
+settings.Every.Value = 1.5f;
+Settings.StepMinutes(settings.Every, -1);
+Settings.StepMinutes(settings.Every, -1);
+Check(settings.Every.Value == 1, "minutes step by halves, down to the least");
+System.IO.Directory.Delete(folder, true);

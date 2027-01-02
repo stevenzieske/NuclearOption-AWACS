@@ -28,6 +28,7 @@ public class Plugin : BaseUnityPlugin
     // Surface radars that have you: unit id to the time of the last ping.
     private readonly Dictionary<Unit, float> pings = new Dictionary<Unit, float>();
     private string lastError;
+    private Settings settings;
     private Wheel wheel;
     private string wheelError;
     private MenuButton button;
@@ -35,7 +36,8 @@ public class Plugin : BaseUnityPlugin
 
     private void Awake()
     {
-        wheel = new Wheel(Config, what => server?.Publish("ask", what));
+        settings = new Settings(Config);
+        wheel = new Wheel(settings, what => server?.Publish("ask", what));
         try { Wheel.Patch(new HarmonyLib.Harmony(Info.Metadata.GUID)); }
         catch (Exception e) { Logger.LogError("the wheel cannot hold the view still: " + e.Message); }
         // Its own try: the bindings line does not depend on the rest.
@@ -46,13 +48,15 @@ public class Plugin : BaseUnityPlugin
         {
             button.Click();
             return false;
-        }, on, on.Value);
+        }, on, on.Value, SettingsRows.Make(settings, wheel));
         if (!on.Value) return;
         try
         {
             server = new Server(Token());
             button = new MenuButton(() => server.Pages() > 0);
             server.Start();
+            settings.Changed += SendSettings;
+            SendSettings();
             Logger.LogInfo("streaming on 127.0.0.1:42680; the token is in BepInEx/config/NuclearOptionAwacs.token.txt");
         }
         catch (Exception e)
@@ -61,6 +65,9 @@ public class Plugin : BaseUnityPlugin
             Logger.LogError("cannot start the stream: " + e);
         }
     }
+
+    /// <summary>Kept, so that a page that comes later is told too.</summary>
+    private void SendSettings() => server?.Publish("settings", settings.Json(), true);
 
     private void OnDestroy() => server?.Stop();
 
@@ -131,7 +138,8 @@ public class Plugin : BaseUnityPlugin
     /// <summary>What the scope reported, and the wheel.</summary>
     private void Menu()
     {
-        while (server.TryTake(out var report)) wheel.Heard(report);
+        while (server.TryTake(out var report))
+            if (!settings.Import(report)) wheel.Heard(report);
         wheel.Update(!ReferenceEquals(side, null));
     }
 

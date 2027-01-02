@@ -29,8 +29,6 @@ An unofficial fan mod, not affiliated with or endorsed by Shockfront Studios Pty
 
 ![The dialog with the QR code for a phone or tablet, here with code and address made unreadable](docs/phone.webp)
 
-![The controller settings: voice, callsigns, calls, picture interval and sound](docs/settings.webp)
-
 ## Linux and Windows
 
 Linux is where this is built and flown (CachyOS with KDE Plasma and Firefox, the game through Proton). **Windows is supported in the code but is not tested**: nobody has run it there yet.
@@ -144,7 +142,7 @@ The scope speaks through a small service on your computer (Pocket TTS, on the CP
 | SAM | you come within reach of an air defence |
 | Ground picture | with the picture, off until ticked |
 
-With the [Flight Plan Manager](https://github.com/stevenzieske/NuclearOption-FlightPlan) mod, a loadmaster in a voice of their own calls your air drops on the intercom: "one minute", "open the ramp", "ten seconds", "green light" or "no drop", "load clear". With a current Flight Plan Manager the calls come only while you are on a run at the point, and a late run hears how many seconds are left. On an automatic drop it says "ramp opening" and "dropping, hold it steady", or "drop cancelled" and why. Switch it with *Loadmaster* in the controller settings. Not tried in flight yet.
+With the [Flight Plan Manager](https://github.com/stevenzieske/NuclearOption-FlightPlan) mod, a loadmaster in a voice of their own calls your air drops on the intercom: "one minute", "open the ramp", "ten seconds", "green light" or "no drop", "load clear". With a current Flight Plan Manager the calls come only while you are on a run at the point, and a late run hears how many seconds are left. On an automatic drop it says "ramp opening" and "dropping, hold it steady", or "drop cancelled" and why. Switch it with *Loadmaster* in the settings. Not tried in flight yet.
 
 You report these yourself, and the controller answers:
 
@@ -179,7 +177,7 @@ In the game's **Settings → Controls → Open Control Bindings Menu**, bind a k
 | Calls | picture, threat and merged, tripwire, SAM, check-in, tower, ground picture |
 | Scope | zoom in and out, centre on me, bullseye, cockpit text |
 
-The last picture call also stands as text in the HUD, under the weapon and flare boxes, while the voice is on; it goes 20 seconds after the voice has finished. **Show in the cockpit** in the controller settings picks other calls to be shown the same way. Settings in the wheel need the scope page open and connected. The first start of the voice may need one click on the page. The same box shows the scope page's status messages, such as "No voice: is the voice service running?", above the call. It says "Scope not connected" once a scope that reported in this game session has stopped. The text can be turned off in the wheel.
+The last picture call also stands as text in the HUD, under the weapon and flare boxes, while the voice is on; it goes 20 seconds after the voice has finished. **Cockpit text** in the settings picks other calls to be shown the same way. Voice on or off, zoom, centre and bullseye need the scope page open and connected; the other switches are the mod's own and always work. The first start of the voice may need one click on the page. The same box shows the scope page's status messages, such as "No voice: is the voice service running?", above the call. It says "Scope not connected" once a scope that reported in this game session has stopped. The text can be turned off in the wheel.
 
 The game saves the binding with your other ones. If you choose **Replace** for a key that is already taken, the game's own binding is removed and stays removed without the mod. **Restore defaults** clears the AWACS menu binding, and a game update could too; bind it again then.
 
@@ -202,7 +200,16 @@ The voice service makes their 48 lines one at a time while the voice is on, abou
 
 ### Settings
 
-**Settings** on the scope picks the voice (with **Play** to try it), volume, background sounds, callsigns, urgent delivery, how often the picture is repeated, the threat, merged and tripwire distances, the bingo fuel and whether the small talk varies. Every type of call can be switched off.
+The controller's settings are in the game: press **Mods** in the main menu or the settings screen (also from the pause menu), then the gear in the AWACS row. Resting the mouse on a setting says what it does; hold `-` or `+` to keep stepping. They work with the mod switched off too, and are kept in `BepInEx/config/de.stevenzieske.nuclearoption.awacs.cfg`.
+
+| Tab | Settings |
+|---|---|
+| Voice | voice, with **Play** to try it (needs the scope open), your callsign and the controller's, small talk, urgent delivery, metric calls, volume and background sounds |
+| Calls | a switch for every type of call, the ground picture and the tripwire |
+| Limits | how often the picture is repeated, bingo fuel, threat, merged and tripwire distances |
+| Cockpit text | the text box itself, and which calls stand in it |
+
+Settings you once made on the scope page are taken over the first time it connects, except where you already changed one in the game. Update the mod and the scope together: with an older mod the scope goes on with the last settings it had.
 
 **Metric units in calls** says distances in kilometres, altitudes in metres ("altitude three thousand", "low, three hundred metres") and speed in km/h, for a metric HUD. It is separate from the scope's **Metric units** under Display. The distances you set and the background chatter stay in nautical miles and feet. Not tried in flight yet.
 
@@ -229,7 +236,7 @@ For a game in another Steam library, set `AWACS_TOKEN_FILE` to the path of that 
 pnpm typecheck
 pnpm test                              # the start script tests are skipped on Windows
 pnpm build
-dotnet run --project test/mod-server   # the mod's server, without the game
+dotnet run --project test/mod-server   # the mod's server and settings, without running the game
 python3 voice/serve.py --check         # the voice server, without the model
 ```
 

@@ -22,7 +22,7 @@ export function parseRecording(text: string): Event[] {
 
 /** Listens to the mod, or on a phone to the share service that passes its stream on; `open` says whether the
  * connection stands. Returns a function that closes it. */
-export function connect(token: string, on: (event: Event) => void, open: (up: boolean) => void, base = `http://127.0.0.1:${PORT}/`, bullseye?: (eyes: Record<string, Point>) => void, request?: (what: Ask | Command) => void): () => void {
+export function connect(token: string, on: (event: Event) => void, open: (up: boolean) => void, base = `http://127.0.0.1:${PORT}/`, bullseye?: (eyes: Record<string, Point>) => void, request?: (what: Ask | Command) => void, settings?: (data: unknown) => void): () => void {
   let source: EventSource;
   let again: ReturnType<typeof setTimeout>;
   const start = () => {
@@ -37,6 +37,8 @@ export function connect(token: string, on: (event: Event) => void, open: (up: bo
         const what = readRequest(JSON.parse((message as MessageEvent<string>).data));
         if (what) request(what);
       });
+    // The controller's settings, which the mod owns. Never recorded either.
+    if (settings) source.addEventListener('settings', (message) => settings(JSON.parse((message as MessageEvent<string>).data)));
     source.onopen = () => open(true);
     source.onerror = () => {
       open(false);
