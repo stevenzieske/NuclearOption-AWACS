@@ -55,7 +55,7 @@ public class Plugin : BaseUnityPlugin
         try
         {
             server = new Server(Token());
-            button = new MenuButton(() => server.Pages() > 0);
+            button = new MenuButton(Path.Combine(Paths.ConfigPath, "NuclearOptionAwacs.start"), () => server.Pages() > 0);
             server.Start();
             settings.Changed += SendSettings;
             SendSettings();
@@ -100,7 +100,7 @@ public class Plugin : BaseUnityPlugin
         {
             if (e.ToString() != wheelError) Logger.LogError(wheelError = e.ToString());
         }
-        try { button.Update(); }
+        try { button.Update(Time.unscaledTime); }
         catch (Exception e)
         {
             if (e.ToString() != buttonError) Logger.LogError(buttonError = e.ToString());

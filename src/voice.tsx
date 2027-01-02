@@ -6,7 +6,7 @@ import { chatter, LINES, mentions, SEATS } from './room.ts';
 import { dropLine, dropTexts, newDropMemory } from './drop.ts';
 import type { Picture } from './scope.ts';
 import { CALLS, readSettings, VOICES } from './settings.ts';
-import { speaker, retry } from './speaker.ts';
+import { duty, speaker, retry } from './speaker.ts';
 import { useStored } from './stored.ts';
 
 const PORT = 42681;
@@ -25,8 +25,8 @@ function speakerOf(kind: Kind, controller: string) {
 }
 
 /** The controller: the calls it makes. Its settings come from the mod (given); those stored here are the last ones it sent. */
-/** feed changes when the scope is cleared for another source: a recording, or live again. */
-export function Voice({ picture, request, command, given, live, beat, feed, bullseye, hold, token }: { picture: Picture; request?: { what: Ask }; command?: Command; given?: unknown; live: boolean; beat: number; feed: number; bullseye: Setup['bullseye']; hold: boolean; token: string }) {
+/** there: the game runs, or a recording of it. feed changes when the scope is cleared for another source: a recording, or live again. */
+export function Voice({ picture, request, command, given, live, there, beat, feed, bullseye, hold, token }: { picture: Picture; request?: { what: Ask }; command?: Command; given?: unknown; live: boolean; there: boolean; beat: number; feed: number; bullseye: Setup['bullseye']; hold: boolean; token: string }) {
   const [on, setOn] = useState(false);
   const [wanted, setWanted] = useStored('awacs.on', false);
   const [voice, setVoice] = useStored('awacs.voice', 'mary');
@@ -46,6 +46,8 @@ export function Voice({ picture, request, command, given, live, beat, feed, bull
   const [metric, setMetric] = useStored('awacs.callsMetric', false);
   const pick = useRef(picker()).current;
   const [problem, setProblem] = useState('');
+  // The browser wants a click before it plays sound.
+  const [blocked, setBlocked] = useState(false);
   const [said, setSaid] = useState('');
   // The last call chosen for it, which the game shows as text while it is said and for a while after.
   const [told, setTold] = useState('');
@@ -85,8 +87,11 @@ export function Voice({ picture, request, command, given, live, beat, feed, bull
         const words = urgency ? made : made.replace(/!/g, '.');
         // Text/plain, so the browser asks without a preflight.
         const ask = () => fetch(`http://127.0.0.1:${PORT}/${token}`, { method: 'POST', body: JSON.stringify({ text: words, voice: speakerOf(call.kind, voice), kind: !urgency ? 'picture' : call.step === 'mayday' ? 'missile' : call.kind }), signal });
-        // Sunrise comes as the game starts, when the voice service is still loading: it waits for it.
-        const reply = await (call.kind === 'sunrise' ? retry(ask, signal) : ask());
+        // Sunrise comes as the game connects, when the voice service is still loading: it waits for it.
+        const reply = await (call.kind === 'sunrise' ? retry(() => ask().catch((problem) => {
+          if (!signal.aborted) setProblem('Waiting for the voice service.');
+          throw problem;
+        }), signal) : ask());
         if (!reply.ok) throw new Error(String(reply.status));
         buffer = await context.decodeAudioData(await reply.arrayBuffer());
         if (signal.aborted) return;
@@ -253,11 +258,13 @@ export function Voice({ picture, request, command, given, live, beat, feed, bull
   useEffect(() => {
     const was = flying.current;
     flying.current = picture.mission;
-    if (!on) return;
-    if (was && !picture.mission) {
-      if (station.current) announce('sunset');
-    } else if (!station.current) announce('sunrise');
-  }, [on, picture.mission]);
+    const now = duty({ on, there, station: station.current, was, mission: picture.mission });
+    if (now === 'off') {
+      station.current = false;
+      setOnStation(false);
+      queue.current!.clear();
+    } else if (now) announce(now);
+  }, [on, there, picture.mission]);
   // A closed tab can play nothing, so while on station the page makes the sunset in advance, hands it to the
   // voice service and holds a line there: the service plays it when the line drops. Leaving on purpose releases it.
   useEffect(() => {
@@ -361,9 +368,18 @@ export function Voice({ picture, request, command, given, live, beat, feed, bull
   useEffect(() => {
     if (!wanted || !token) return;
     const context = (audio.current ??= new AudioContext());
-    const start = () => context.state === 'running' && setOn(true);
-    void context.resume().then(start);
+    void context.resume();
+    setTimeout(() => (context.state === 'running' ? setOn(true) : setBlocked(true)), 500);
   }, [token]);
+  // Else with the first click anywhere on the page. After the click on Start voice itself this changes nothing.
+  useEffect(() => {
+    if (!blocked) return;
+    if (on) return setBlocked(false);
+    setProblem(CLICK);
+    const start = () => void audio.current!.resume().then(() => (setProblem(''), setOn(true)));
+    addEventListener('click', start);
+    return () => removeEventListener('click', start);
+  }, [blocked, on]);
 
   const toggle = () => {
     // Browsers only allow sound after a click, so the voice starts with one.

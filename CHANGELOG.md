@@ -18,8 +18,14 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - A loadmaster calls your air drops from the Flight Plan Manager mod: one minute, open the ramp, ten seconds, green light or no drop, load clear. A run joined late is called with the seconds left. Switch: *Loadmaster* in the settings, and in the wheel under *Calls* while that mod is installed.
 - On an automatic drop of the Flight Plan Manager mod the loadmaster says "ramp opening" and "dropping, hold it steady" instead of asking you, or "drop cancelled" with the reason.
 
+### Fixed
+
+- A scope tab left open while the game restarts works again by itself. The mod starts its voice service without a click on **Start scope**, and the page drops the closed game's picture, so the controller checks in anew instead of taking the next mission for the old one. Closing the game while paused no longer leaves the voice on hold. Update the mod, the scope and the scripts together.
+- The page says what it waits for: the game, the voice service, or a click before the browser lets it play sound. Any click on the page then starts the voice.
+
 ### Security
 
+- The start script can now start the voice service without a click, once per game and only when a page with the token is connected to the mod. Token, Origin and Host checks are unchanged.
 - Phones get only the map and the contacts from the share service. Anything else the mod sends, such as the settings with your callsign, stays on the computer.
 
 ## [0.2.0] - 2026-12-30

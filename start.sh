@@ -6,7 +6,8 @@ here=$(dirname "$(readlink -f "$0")")
 game="$HOME/.local/share/Steam/steamapps/common/Nuclear Option"
 for arg in "$@"; do [[ $arg == */NuclearOption.exe ]] && game=${arg%/*}; done
 export AWACS_TOKEN_FILE=${AWACS_TOKEN_FILE:-"$game/BepInEx/config/NuclearOptionAwacs.token.txt"}
-# The mod's button writes this file: "tab" to open a scope, "raise" where one is connected already.
+# The mod's button writes this file: "tab" to open a scope, "raise" where one is connected already,
+# "voice" by itself for a scope left open from the last game: nothing comes to the front.
 request="$game/BepInEx/config/NuclearOptionAwacs.start"
 
 # A tab in the running Firefox, where that is the default browser; else whatever opens pages.
@@ -49,7 +50,7 @@ launch() {
     service=$!
   fi
   [[ $1 == tab ]] && open_scope
-  raise_scope >/dev/null 2>&1
+  [[ $1 == voice ]] || raise_scope >/dev/null 2>&1
 }
 
 watch() {

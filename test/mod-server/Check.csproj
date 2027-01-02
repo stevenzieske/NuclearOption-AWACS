@@ -10,6 +10,7 @@
     <Compile Include="../../mod/Server.cs" />
     <Compile Include="../../mod/Dial.cs" />
     <Compile Include="../../mod/Settings.cs" />
+    <Compile Include="../../mod/MenuButton.cs" />
     <Reference Include="$(GameDir)/NuclearOption_Data/Managed/Newtonsoft.Json.dll" />
     <Reference Include="$(GameDir)/NuclearOption_Data/Managed/UnityEngine.CoreModule.dll" />
     <Reference Include="$(GameDir)/BepInEx/core/BepInEx.dll" />

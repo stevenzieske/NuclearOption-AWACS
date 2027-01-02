@@ -12,7 +12,7 @@ const [program, ...args] = process.argv.slice(2);
 const game = /NuclearOption\.exe$/i.test(program ?? '') ? dirname(program) : join(process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'Steam/steamapps/common/Nuclear Option');
 const tokenFile = process.env.AWACS_TOKEN_FILE || join(game, 'BepInEx/config/NuclearOptionAwacs.token.txt');
 
-// The mod's button writes this file: "tab" to open a scope, "raise" where one is connected already.
+// The mod's button writes this file: "tab" to open a scope, "raise" where one is connected already, "voice" by itself for one left open from the last game.
 const request = join(game, 'BepInEx/config/NuclearOptionAwacs.start');
 const page = join(here, 'dist/index.html');
 let service;

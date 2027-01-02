@@ -6,7 +6,8 @@ using BepInEx.Configuration;
 using Newtonsoft.Json.Linq;
 using NuclearOptionAwacs;
 
-const int port = 42681;
+// Not a port of the mod or the voice service: both may be running.
+const int port = 42781;
 const string token = "secret";
 var server = new Server(token, port);
 server.Start();
@@ -131,6 +132,32 @@ Check(loss.Update(null), "still hidden once the game took it away");
 Check(!loss.Update(true), "back with a new aircraft");
 loss.Update(false); loss.Forget();
 Check(!loss.Is, "a new mission starts over");
+
+// The Start scope button, and the tab left open from the last game.
+var asking = System.IO.Path.GetTempFileName();
+string Asked() { var line = System.IO.File.Exists(asking) ? System.IO.File.ReadAllText(asking) : null; System.IO.File.Delete(asking); return line; }
+Asked();
+var open = false;
+var button = new MenuButton(asking, () => open);
+button.Update(0);
+Check(Asked() == null && button.Label == "START SCOPE" && button.Usable, "with no tab open nothing starts by itself");
+open = true;
+button.Update(1);
+Check(Asked() == "voice\n", "a tab that connects by itself gets its voice, without a click");
+button.Update(2);
+Check(button.Label == "CONNECTED" && !button.Usable, "then nothing is left to press");
+open = false; button.Update(3); open = true; button.Update(4);
+Check(Asked() == null, "asked once in a game");
+var second = new MenuButton(asking, () => open = false);
+second.Update(0);
+second.Click();
+Check(Asked() == "tab\n" && second.Label == "STARTING", "a click without a tab opens one");
+var alone = new MenuButton(asking, () => true);
+alone.Update(0);
+alone.Update(6);
+Check(Asked() == null && alone.Label == "CONNECTED" && alone.Usable, "without the start script the request is taken back, and the button stays");
+alone.Update(7);
+Check(Asked() == null, "and it is not asked again and again");
 
 // The controller's settings: what the page is told, and the one time it hands over its own.
 var folder = System.IO.Directory.CreateTempSubdirectory().FullName;

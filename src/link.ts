@@ -21,10 +21,11 @@ export function parseRecording(text: string): Event[] {
 }
 
 /** Listens to the mod, or on a phone to the share service that passes its stream on; `open` says whether the
- * connection stands. Returns a function that closes it. */
-export function connect(token: string, on: (event: Event) => void, open: (up: boolean) => void, base = `http://127.0.0.1:${PORT}/`, bullseye?: (eyes: Record<string, Point>) => void, request?: (what: Ask | Command) => void, settings?: (data: unknown) => void): () => void {
+ * connection stands, and `gone` that it stayed down: the game was closed. Returns a function that closes it. */
+export function connect(token: string, on: (event: Event) => void, open: (up: boolean) => void, base = `http://127.0.0.1:${PORT}/`, bullseye?: (eyes: Record<string, Point>) => void, request?: (what: Ask | Command) => void, settings?: (data: unknown) => void, gone?: () => void): () => void {
   let source: EventSource;
   let again: ReturnType<typeof setTimeout>;
+  let missing: ReturnType<typeof setTimeout> | undefined;
   const start = () => {
     source = new EventSource(base + encodeURIComponent(token));
     for (const e of ['map', 'state'] as const)
@@ -39,8 +40,14 @@ export function connect(token: string, on: (event: Event) => void, open: (up: bo
       });
     // The controller's settings, which the mod owns. Never recorded either.
     if (settings) source.addEventListener('settings', (message) => settings(JSON.parse((message as MessageEvent<string>).data)));
-    source.onopen = () => open(true);
+    source.onopen = () => {
+      clearTimeout(missing);
+      missing = undefined;
+      open(true);
+    };
     source.onerror = () => {
+      // Once per loss, and later than a browser tries again (Firefox: 5 s), so that a short drop forgets nothing.
+      missing ??= setTimeout(() => gone?.(), 8000);
       open(false);
       // A browser may give up for good, when the game is not running yet: the page is often there first.
       if (source.readyState === EventSource.CLOSED) again = setTimeout(start, 2000);
@@ -49,6 +56,7 @@ export function connect(token: string, on: (event: Event) => void, open: (up: bo
   start();
   return () => {
     clearTimeout(again);
+    clearTimeout(missing);
     source.close();
   };
 }

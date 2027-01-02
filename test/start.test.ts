@@ -30,7 +30,7 @@ function start(name: 'start.sh' | 'start.mjs', clicks: string[], { token = 'ab12
   if (stale) writeFileSync(join(home, 'BepInEx/config/NuclearOptionAwacs.start'), 'tab\n');
   // Stand-ins for everything that would reach the desktop. Those that open the page write down how they were called.
   for (const stub of ['xdg-open', 'xdg-settings', 'systemd-run', 'firefox', 'qdbus6', 'explorer'])
-    script(join(dir, 'bin', stub), stub === 'xdg-settings' ? 'echo firefox.desktop' : stub === 'systemd-run' || stub === 'explorer' ? `echo "$@" >> '${join(dir, 'opened')}'` : '');
+    script(join(dir, 'bin', stub), stub === 'xdg-settings' ? 'echo firefox.desktop' : stub === 'qdbus6' ? `touch '${join(dir, 'raised')}'` : stub === 'systemd-run' || stub === 'explorer' ? `echo "$@" >> '${join(dir, 'opened')}'` : '');
   // The voice service's stand-in stays running, as the real one does, and leaves its process id and the token file it was given.
   script(join(dir, 'bin/uv'), `echo "$$ $AWACS_TOKEN_FILE" >> '${join(dir, 'service')}'\nexec sleep 30`);
   script(join(home, 'NuclearOption.exe'), game(clicks));
@@ -45,6 +45,7 @@ function start(name: 'start.sh' | 'start.mjs', clicks: string[], { token = 'ab12
   return {
     services: lines(join(dir, 'service')).map((line) => ({ pid: Number(line.split(' ')[0]), tokenFile: line.slice(line.indexOf(' ') + 1) })),
     opened: lines(join(dir, 'opened')),
+    raised: existsSync(join(dir, 'raised')),
     token: join(dir, 'dist/token.js'),
     tokenFile: join(home, 'BepInEx/config/NuclearOptionAwacs.token.txt'),
   };
@@ -68,6 +69,12 @@ for (const name of ['start.sh', 'start.mjs'] as const) {
     assert.equal(run.opened.length, 1);
     assert.match(run.opened[0], /dist\/index\.html/);
     assert.equal(readFileSync(run.token, 'utf8'), `window.AWACS_TOKEN = "${'ab12'.repeat(12)}";\n`);
+  });
+
+  test(`${name}: a tab left open gets its voice without a click: none is opened, none comes to the front`, options, () => {
+    const run = start(name, ['voice']);
+    assert.deepEqual([run.services.length, run.opened, run.raised], [1, [], false]);
+    assert.equal(start(name, ['raise']).raised, name === 'start.sh');
   });
 
   test(`${name}: with a scope connected none is opened, and only a whole token is passed on`, options, () => {

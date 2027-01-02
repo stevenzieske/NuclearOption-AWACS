@@ -13,6 +13,14 @@ export async function retry<T>(ask: () => Promise<T>, signal: AbortSignal, tries
   }
 }
 
+/** What the controller does now: comes on with the voice and the game, leaves with the mission; 'off' is without a word, the game being gone. */
+export function duty({ on, there, station, was, mission }: { on: boolean; there: boolean; station: boolean; was: number; mission: number }): 'sunrise' | 'sunset' | 'off' | null {
+  if (!there) return station ? 'off' : null;
+  if (!on) return null;
+  if (was && !mission) return station ? 'sunset' : null;
+  return station ? null : 'sunrise';
+}
+
 /**
  * Speaks one call at a time, most urgent first. A missile or threat cuts off anything less urgent.
  * `speak` asks for the words only when it is the call's turn, and stops when the signal says so.

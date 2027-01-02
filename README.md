@@ -94,7 +94,7 @@ Windows:
 
 `WINEDLLOVERRIDES` lets Proton load BepInEx; Windows does not need it.
 
-The script starts nothing by itself. It waits, as long as the game runs, for **Start scope** under **Mods** in the game's main menu or settings.
+The script waits, as long as the game runs, for **Start scope** under **Mods** in the game's main menu or settings. Without that click it starts only the voice service, and only when a scope tab is still open from before.
 
 ### 4. Start it
 
@@ -103,7 +103,7 @@ The script starts nothing by itself. It waits, as long as the game runs, for **S
 3. Press **Start voice** on the scope.
 4. To skip that click from now on, let this one page play sound. In Firefox: click the permissions icon left of the address and set **Autoplay** to **Allow Audio and Video**. Your general autoplay setting can stay as it is.
 
-The button says **Starting** after a click and **Connected** while a scope tab is open, greyed out once you have pressed it. A tab left open from before connects by itself: press the button once to start its voice. The **On/Off** button beside it switches the whole mod off from the next game start. If it says **No start script**, the launch option from step 3 is missing or points elsewhere.
+The button says **Starting** after a click and **Connected** while a scope tab is open, greyed out once you have pressed it. You can leave the tab open when you close the game: it says it is waiting, connects to the next game by itself within a few seconds, and the mod then starts the voice service for it without a click and without bringing the browser to the front. If you had the voice on, it stays on. The **On/Off** button beside it switches the whole mod off from the next game start. If it says **No start script**, the launch option from step 3 is missing or points elsewhere.
 
 A scope tab that is still connected is used again instead of opening a second one. After an update or a new build, the open tab reloads itself within a few seconds, unless a game, a recording or its replay is running. On Linux, with Firefox as the default browser, a new scope is a tab, and on KDE Plasma its window comes to the front, over the running game. On Windows it opens in the default browser, and a console window stays open while the game runs. The voice service stops with the game.
 
@@ -177,7 +177,7 @@ In the game's **Settings → Controls → Open Control Bindings Menu**, bind a k
 | Calls | picture, threat and merged, tripwire, SAM, check-in, tower, ground picture, and the loadmaster's spoken calls with the Flight Plan Manager mod installed |
 | Scope | zoom in and out, centre on me, bullseye, cockpit text |
 
-The last picture call also stands as text in the HUD, under the weapon and flare boxes, while the voice is on; it goes 20 seconds after the voice has finished. **Cockpit text** in the settings picks other calls to be shown the same way. Voice on or off, zoom, centre and bullseye need the scope page open and connected; the other switches are the mod's own and always work. The first start of the voice may need one click on the page. The same box shows the scope page's status messages, such as "No voice: is the voice service running?", above the call. It says "Scope not connected" once a scope that reported in this game session has stopped. The text can be turned off in the wheel; the box then shows only the status, and only while the wheel is open. With the wheel open it also says so when no scope has connected yet.
+The last picture call also stands as text in the HUD, under the weapon and flare boxes, while the voice is on; it goes 20 seconds after the voice has finished. **Cockpit text** in the settings picks other calls to be shown the same way. Voice on or off, zoom, centre and bullseye need the scope page open and connected; the other switches are the mod's own and always work. After the page was loaded anew, the voice may need one click on it; the page says so then. The same box shows the scope page's status messages, such as "No voice: is the voice service running?", above the call. It says "Scope not connected" once a scope that reported in this game session has stopped. The text can be turned off in the wheel; the box then shows only the status, and only while the wheel is open. With the wheel open it also says so when no scope has connected yet.
 
 The game saves the binding with your other ones. If you choose **Replace** for a key that is already taken, the game's own binding is removed and stays removed without the mod. **Restore defaults** clears the AWACS menu binding, and a game update could too; bind it again then.
 

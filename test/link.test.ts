@@ -49,6 +49,46 @@ test('a connection the browser gave up on is opened again, until closed', (t) =>
   assert.equal(opened.length, 2);
 });
 
+test('the game counts as gone once the connection stays down, not for a short drop', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let source!: { readyState: number; onopen?: () => void; onerror?: () => void };
+  class Source {
+    static CLOSED = 2;
+    readyState = 0;
+    constructor() {
+      source = this;
+    }
+    addEventListener() {}
+    close() {}
+  }
+  t.after(() => delete (globalThis as { EventSource?: unknown }).EventSource);
+  (globalThis as { EventSource?: unknown }).EventSource = Source;
+  let gone = 0;
+  const close = connect('t', () => {}, () => {}, undefined, undefined, undefined, undefined, () => gone++);
+  source.onopen!();
+  source.onerror!();
+  t.mock.timers.tick(5000);
+  source.onopen!();
+  t.mock.timers.tick(20000);
+  assert.equal(gone, 0);
+  // The game was closed: the browser keeps failing, and it is said once.
+  for (let i = 0; i < 5; i++) {
+    source.onerror!();
+    t.mock.timers.tick(5000);
+  }
+  assert.equal(gone, 1);
+  // The next game, closed too.
+  source.onopen!();
+  source.onerror!();
+  t.mock.timers.tick(8000);
+  assert.equal(gone, 2);
+  source.onopen!();
+  source.onerror!();
+  close();
+  t.mock.timers.tick(20000);
+  assert.equal(gone, 2);
+});
+
 test('a viewer listens to whoever served it', (t) => {
   const asked: string[] = [];
   (globalThis as { EventSource?: unknown }).EventSource = class {

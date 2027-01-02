@@ -51,6 +51,8 @@ function App() {
   const [map, setMap] = useState<MapPicture | null>(null);
   const [mission, setMission] = useState(false);
   const [up, setUp] = useState(false);
+  // Set while the game runs; a short drop of the connection leaves it.
+  const [there, setThere] = useState(false);
   const [hooked, setHooked] = useState<number | null>(null);
   const [feed, setFeed] = useState(0);
   const [setting, setSetting] = useState(false);
@@ -125,7 +127,10 @@ function App() {
         record.current?.push(event);
         if (!replaying.current) apply(event);
       },
-      setUp,
+      (up) => {
+        setUp(up);
+        if (up) setThere(true);
+      },
       SHARED ? '/events/' : undefined,
       SHARED ? setTold : undefined,
       (what) => {
@@ -140,6 +145,12 @@ function App() {
         else setCommand(what);
       },
       SHARED ? undefined : setGiven,
+      // The next game counts its missions from 1 again: nothing of this one may be left to be taken for it.
+      () => {
+        setThere(false);
+        latest.current = {};
+        if (!replaying.current) clear();
+      },
     );
   }, [token, attempt]);
 
@@ -326,7 +337,7 @@ function App() {
               </p>
             ))}
             {picture.jam > 0 && <p class="note">Jammed: positions are scattered, bearings and ranges are withheld.</p>}
-            {!mission && <p class="note">{up || replay ? 'No mission running.' : SHARED ? 'Waiting for the game. Scan the address again if this stays.' : 'Paste the token into the panel and fly a mission.'}</p>}
+            {!mission && <p class="note">{up || replay ? 'No mission running.' : SHARED ? 'Waiting for the game. Scan the address again if this stays.' : token ? 'Waiting for the game. This tab connects by itself once it runs.' : 'Paste the token into the panel and fly a mission.'}</p>}
             {problem && <p class="note note-danger">{problem}</p>}
             {picture.paused && <p class="note">Game paused. The controller waits.</p>}
           </div>
@@ -346,7 +357,7 @@ function App() {
               <button class="btn btn-sm btn-primary">Connect</button>
             </form>
           )}
-          {!SHARED && <Voice picture={picture} request={request} command={command} given={given} live={reports} beat={beat} feed={feed} bullseye={eye} hold={!bulls && !me} token={token} />}
+          {!SHARED && <Voice picture={picture} request={request} command={command} given={given} live={reports} there={there || !!replay} beat={beat} feed={feed} bullseye={eye} hold={!bulls && !me} token={token} />}
           <section class="card">
             <h2 class="panel-title">Display</h2>
             <div class="checks">
