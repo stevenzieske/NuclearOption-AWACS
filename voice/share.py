@@ -71,8 +71,9 @@ class Relay:
 
     def publish(self, frame):
         name = frame.split(b"\n", 1)[0] if frame.startswith(b"event: ") else b""
-        # A key pressed on the computer: nothing for a phone, least of all one that joins later.
-        if name == b"event: ask":
+        # Only what the scope shows. Keys pressed and the controller's settings stay on the computer, as does anything
+        # the mod may send one day.
+        if name not in (b"event: map", b"event: state"):
             return
         with self.lock:
             self.kept[name] = frame
@@ -299,7 +300,8 @@ def switch(on, token, eyes=None, home=None, port=PORT, mod_port=MOD_PORT, page=P
 
 def check():
     frames = b'event: map\ndata: "m"\n\nevent: state\ndata: 1\n\n'
-    pressed = b'event: ask\ndata: "bogey"\n\n'  # a key on the computer: no phone gets it
+    # The mod's first comment, a key on the computer and the controller's settings: no phone gets them.
+    private = b':\n\nevent: ask\ndata: "bogey"\n\nevent: settings\ndata: {"you":"Viper"}\n\n'
     send = queue.Queue()
 
     # The mod's side of it, as Server.cs answers.
@@ -309,7 +311,7 @@ def check():
         line, _ = mod.accept()
         request = line.recv(1000)
         assert request.startswith(b"GET /modtoken ") and b"Origin: null" in request
-        line.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n" + pressed + frames)
+        line.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n" + private + frames)
         while frame := send.get():
             line.sendall(frame)
         line.close()
@@ -364,7 +366,7 @@ def check():
         viewers = [get("/events/pair") for _ in range(VIEWERS)]
         assert viewers[0].read(len(frames)) == frames  # a late viewer gets the map and the last state
         assert get("/events/pair").status == 503  # full
-        send.put(b"event: state\ndata: 2\n\n")
+        send.put(private + b"event: state\ndata: 2\n\n")
         assert viewers[1].read(len(frames) + 22) == frames + b"event: state\ndata: 2\n\n"
         # The switch on the scope: on gives the address and its code, off closes the port.
         global qr
