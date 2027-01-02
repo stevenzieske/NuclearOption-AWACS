@@ -56,6 +56,12 @@ test('an automatic drop asks the pilot for nothing', () => {
   );
 });
 
+test('an automatic drop calls the ramp ahead of the ten seconds, a manual one when it is due', () => {
+  // Release at 100, door lead 15: left 18.5.
+  assert.deepEqual(run([[81.5, { auto: true, run: 1 }]]), ['Ramp opening.']);
+  assert.deepEqual(run([[81.5, { run: 1 }]]), ['20 seconds.']);
+});
+
 test('a second automatic run says "dropping" only once another item is out', () => {
   const rest = { auto: true, run: 2, door: true, dropped: 1, items: 3 };
   assert.deepEqual(run([[90.1, rest], [99.9, rest], [100.5, { ...rest, dropped: 2 }]]), ['Ten seconds.', 'Dropping, hold it steady.']);

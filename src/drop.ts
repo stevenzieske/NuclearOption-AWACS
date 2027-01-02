@@ -83,8 +83,10 @@ function runLine(memory: DropMemory, cue: DropCue, now: number): string | undefi
   if (left <= 0.3) return once('go', cue.door && !cue.offTrack ? GREEN : NO);
   // A later call ends the chance for an earlier one.
   if (left <= 10 && left > 7) return memory.said.add('one'), once('ten', TEN);
-  if (!cue.door && left <= cue.doorLead && left > 3) return memory.said.add('one'), once('ramp', cue.auto ? RAMP_AUTO : RAMP);
+  // The automatic ramp call is done before "Ten seconds"; yours is the moment to open it.
+  const rampAt = cue.auto ? cue.doorLead + 4 : cue.doorLead;
+  if (!cue.door && left <= rampAt && left > 3) return memory.said.add('one'), once('ramp', cue.auto ? RAMP_AUTO : RAMP);
   if (left <= 60 && left > 45) return once('one', ONE(cue.point));
   // Without runs (an older flight plan mod) the release time sweeps through here mid-turn.
-  if (cue.run !== undefined && left <= 45 && left > 13 && (cue.door || left > cue.doorLead + 3)) return once('one', LATE(Math.floor((left + 2.5) / 5) * 5));
+  if (cue.run !== undefined && left <= 45 && left > 13 && (cue.door || left > rampAt + 3)) return once('one', LATE(Math.floor((left + 2.5) / 5) * 5));
 }
