@@ -121,6 +121,15 @@ blocked.Close(held: true);
 Check(blocked.Update(true, 2) == Grip.Act.None, "a button still down after a block opens nothing");
 server.Stop();
 
+// Your own aircraft shot down
+var loss = new Wreck();
+Check(!loss.Update(null), "before the first aircraft nothing is hidden");
+Check(!loss.Update(true) && loss.Update(false), "hidden once the aircraft is lost");
+Check(loss.Update(null), "still hidden once the game took it away");
+Check(!loss.Update(true), "back with a new aircraft");
+loss.Update(false); loss.Forget();
+Check(!loss.Is, "a new mission starts over");
+
 // The controller's settings: what the page is told, and the one time it hands over its own.
 var folder = System.IO.Directory.CreateTempSubdirectory().FullName;
 Settings Load(string name) => new Settings(new ConfigFile(System.IO.Path.Combine(folder, name), true));

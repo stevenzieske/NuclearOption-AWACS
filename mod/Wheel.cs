@@ -82,7 +82,7 @@ internal sealed class Wheel
 
     private static bool Away => (CursorManager.GetFlags() & (CursorFlags.GameMenu | CursorFlags.SelectionMenu | CursorFlags.Dialogue | CursorFlags.Chat | CursorFlags.NotInGame | CursorFlags.Loading | CursorFlags.EmptyScene)) != 0;
 
-    /// <summary>Every frame. flying: in a mission, so there is something to ask and set.</summary>
+    /// <summary>Every frame. flying: in a mission and your aircraft not lost, so there is something to ask and set.</summary>
     public void Update(bool flying)
     {
         readout.Show(flying && settings.PictureText.Value && !Away

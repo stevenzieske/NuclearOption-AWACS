@@ -31,6 +31,8 @@ public class Plugin : BaseUnityPlugin
     private Settings settings;
     private Wheel wheel;
     private string wheelError;
+    // The one gate: from your aircraft's death to your next one, nothing is drawn over the flight.
+    private readonly Wreck wreck = new Wreck();
     private MenuButton button;
     private string buttonError;
 
@@ -140,7 +142,12 @@ public class Plugin : BaseUnityPlugin
     {
         while (server.TryTake(out var report))
             if (!settings.Import(report)) wheel.Heard(report);
-        wheel.Update(!ReferenceEquals(side, null));
+        if (!GameManager.GetLocalAircraft(out var aircraft)) aircraft = null;
+        // The game drops its HUD when the pilot dies or ejects, which can be well before the aircraft counts as
+        // disabled. Returned to the hangar is disabled too, but not lost.
+        wreck.Update(aircraft == null ? (bool?)null : aircraft.unitState == Unit.UnitState.Returned
+            || !(aircraft.disabled || aircraft.HasEjected() || aircraft.pilots[0].dead));
+        wheel.Update(!ReferenceEquals(side, null) && !wreck.Is);
     }
 
     private void SendState(FactionHQ hq)
@@ -274,6 +281,7 @@ public class Plugin : BaseUnityPlugin
     /// <summary>Nothing of the last mission or side carries over.</summary>
     private void Forget()
     {
+        wreck.Forget();
         rotors.Clear();
         pings.Clear();
         if (flown != null) flown.onRadarWarning -= Pinged;

@@ -181,6 +181,8 @@ The last picture call also stands as text in the HUD, under the weapon and flare
 
 The game saves the binding with your other ones. If you choose **Replace** for a key that is already taken, the game's own binding is removed and stays removed without the mod. **Restore defaults** clears the AWACS menu binding, and a game update could too; bind it again then.
 
+Once your aircraft is lost (destroyed, pilot dead or ejected), the cockpit text and the wheel are gone until you fly a new one. The scope page, the settings under **Mods** and the voice carry on.
+
 ### How it behaves
 
 - It says only what the scope shows.

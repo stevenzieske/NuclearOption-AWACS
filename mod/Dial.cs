@@ -22,6 +22,15 @@ public static class Dial
     }
 }
 
+/// <summary>Your aircraft was destroyed and you have no new one yet.</summary>
+public sealed class Wreck
+{
+    public bool Is { get; private set; }
+    /// <param name="alive">Your aircraft, null while you have none.</param>
+    public bool Update(bool? alive) => Is = alive is bool a ? !a : Is;
+    public void Forget() => Is = false;
+}
+
 public sealed class Grip
 {
     public enum Act { None, Open, Choose }

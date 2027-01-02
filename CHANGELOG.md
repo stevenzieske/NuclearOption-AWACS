@@ -12,6 +12,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Once your aircraft is lost (destroyed, pilot dead or ejected), the mod hides the cockpit text and the AWACS wheel until you fly a new one. The scope page and the **Mods** windows stay.
 - *Metric units in calls* in the settings: distances in kilometres, altitudes in metres and speed in km/h, spoken and in the cockpit text. It is separate from the scope's *Metric units*, and off by default. The background chatter stays in nautical miles and feet, and so do the distances you set.
 - The cockpit text box also shows the scope's status messages, such as "No voice: is the voice service running?", and "Scope not connected" after a connected scope stopped reporting.
 - A loadmaster calls your air drops from the Flight Plan Manager mod: one minute, open the ramp, ten seconds, green light or no drop, load clear. A run joined late is called with the seconds left. Switch: *Loadmaster* in the settings.
