@@ -27,6 +27,8 @@ An unofficial fan mod, not affiliated with or endorsed by Shockfront Studios Pty
 
 ![The cockpit with the AWACS wheel open on the right and a picture call as text under the flare and weapon boxes](docs/cockpit.webp)
 
+![The AWACS settings in the game, with the Voice tab open](docs/settings.webp)
+
 ![The dialog with the QR code for a phone or tablet, here with code and address made unreadable](docs/phone.webp)
 
 ## Linux and Windows
