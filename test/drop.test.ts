@@ -122,3 +122,12 @@ test('a note during a run neither takes its calls nor starts it over', () => {
 test('only what can wait waits for the line before it', () => {
   assert.deepEqual(['Two away.', 'Ramp closed.', 'Load down, 200 metres short.', 'Load clear.', 'Green light!'].map(waits), [true, true, true, false, false]);
 });
+
+test('what was out before is not counted again on a new pass or point', () => {
+  const out = { door: true, items: 5, dropped: 2 };
+  // An older flight plan mod, back at a point where two are out.
+  assert.deepEqual(run([[60, { door: true, point: 'Oak', items: 5 }], [90.1, out]]), ['Ten seconds.']);
+  // The point moved ahead during the run.
+  for (const auto of [true, false])
+    assert.deepEqual(run([[99.8, { ...out, auto, run: 1, dropped: 0 }], [100.2, { ...out, auto, run: 1, dropped: 1 }], [101, { ...out, auto, run: 1 }], [102, { ...out, auto, run: 1, release: 114 }], [104.1, { ...out, auto, run: 1, release: 114 }]]).slice(-2), ['Two away.', 'Ten seconds.']);
+});

@@ -52,7 +52,10 @@ function noteLine({ what, way, miss = 0 }: NonNullable<DropCue['note']>, metric:
 function runLine(memory: DropMemory, cue: DropCue, now: number): string | undefined {
   const left = cue.release - now;
   // Another point, or back ahead of the release after its moment: a new pass.
-  if (cue.point !== memory.point || (memory.said.has('go') && left > 10)) memory.said = new Set();
+  if (cue.point !== memory.point || (memory.said.has('go') && left > 10)) {
+    memory.said = new Set();
+    memory.before = memory.away = cue.dropped;
+  }
   memory.point = cue.point;
   // The flight plan mod sends a cue only during a run and counts them: a rejoined one says again what is due.
   if (cue.run !== memory.run) {

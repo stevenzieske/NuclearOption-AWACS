@@ -171,6 +171,14 @@ export function Voice({ picture, request, command, given, live, there, beat, fee
   }, [loadmaster, token, voice, drop?.point, drop?.items]);
   const playing = useRef<AudioBufferSourceNode[]>([]);
   const spoken = useRef(0);
+  // Aircraft lost or mission over: nothing more is heard of its drops, also not a line still being made.
+  const flight = useRef(0);
+  useEffect(() => () => {
+    flight.current++;
+    for (const sound of playing.current.splice(0)) sound.stop();
+    spoken.current = 0;
+    dropped.current = newDropMemory();
+  }, [feed, picture.mission, picture.me, picture.ejected]);
   useEffect(() => {
     if (!loadmaster || !drop || picture.paused) return;
     // Between two pictures the clock runs on by itself.
@@ -178,8 +186,10 @@ export function Voice({ picture, request, command, given, live, there, beat, fee
     const tick = () => {
       const text = dropLine(dropped.current, drop, picture.time + Math.min(1, (performance.now() - at) / 1000), metric);
       if (!text) return;
+      const aboard = flight.current;
       void line(text)
         .then((buffer) => {
+          if (aboard !== flight.current) return;
           const context = audio.current!;
           const source = context.createBufferSource();
           const gain = context.createGain();
