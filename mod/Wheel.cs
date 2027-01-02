@@ -47,9 +47,6 @@ internal sealed class Wheel
 
     public bool Connected => Time.unscaledTime - heard < Fresh;
 
-    /// <summary>The page calls air drops: its voice is on and the loadmaster is not switched off.</summary>
-    public bool Loadmaster => Connected && On("voiceOn") && settings.Call["drop"].Value;
-
     /// <summary>What the page says is wrong, or empty.</summary>
     public string Problem => (string)state["problem"] ?? "";
 
