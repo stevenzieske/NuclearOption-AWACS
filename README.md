@@ -23,6 +23,10 @@ An unofficial fan mod, not affiliated with or endorsed by Shockfront Studios Pty
 
 *A demo flight, shown without the game's map behind it.*
 
+## Works well with
+
+[Flight Plan Manager](https://github.com/stevenzieske/NuclearOption-FlightPlan) plans flights and air drops on the in-game map. With both installed, a loadmaster in a voice of their own [talks you through the drop](#what-you-hear) on the intercom, on top of the drop cues and loadmaster text in your cockpit, and both mods are listed in one **Mods** window. Each works alone. The spoken calls are not tried in flight yet.
+
 ## Screenshots
 
 ![The cockpit with the AWACS wheel open on the right and a picture call as text under the flare and weapon boxes](docs/cockpit.webp)
@@ -111,7 +115,7 @@ A scope tab that is still connected is used again instead of opening a second on
 
 ## Phone or tablet
 
-Tick **Share with phones** under Display on the scope and scan the QR code with a device in the same network; the **QR code** button shows it again. The device gets a view-only scope with the bullseye you set on the computer; the voice stays on the computer. On a phone the scope fills the screen: pinch to zoom, drag to move, tap a track for its details, and the tabs at the bottom switch to the track list and the display settings. A new code is made each time sharing is switched on, and sharing ends with the game.
+Tick **Share with phones** under Display on the scope and scan the QR code with a device in the same network; the **QR code** button shows it again. The device gets only the map and the contacts, so your settings and callsign stay on the computer. It shows a view-only scope with the bullseye you set on the computer; the voice stays on the computer. On a phone the scope fills the screen: pinch to zoom, drag to move, tap a track for its details, and the tabs at the bottom switch to the track list and the display settings. A new code is made each time sharing is switched on, and sharing ends with the game.
 
 If the page does not load, your firewall blocks TCP port 42682. With `ufw`, allow your own network, for example `sudo ufw allow from 192.168.1.0/24 to any port 42682 proto tcp`. Windows asks once whether to allow Python. The connection is plain HTTP, so use it in your own network only.
 
@@ -119,7 +123,7 @@ If the page does not load, your firewall blocks TCP port 42682. With `ufw`, allo
 
 - Click a track to hook it, drag to pan, scroll to zoom.
 - **Record** saves the session to a `.jsonl` file that **Open recording** plays back without the game.
-- The scope keeps trying until the game is there, so nothing needs reloading.
+- The scope keeps trying until the game is there, so nothing needs reloading. It says whether it waits for the game, the voice service, or a click before the browser lets it play sound.
 - While the game runs, closing the tab asks you to confirm (Firefox asks only if you have clicked in the scope once).
 - If you closed it anyway, press **Ctrl+Shift+T**, or open `dist/index.html` again. It connects by itself, and the voice comes back with sunrise.
 - If you open a second scope, the newer one takes over the voice.
@@ -179,7 +183,7 @@ In the game's **Settings → Controls → Open Control Bindings Menu**, bind a k
 | Calls | picture, threat and merged, tripwire, SAM, check-in, tower, ground picture, and the loadmaster's spoken calls with the Flight Plan Manager mod installed |
 | Scope | zoom in and out, centre on me, bullseye, cockpit text |
 
-The last picture call also stands as text in the HUD, under the weapon and flare boxes, while the voice is on; it goes 20 seconds after the voice has finished. **Cockpit text** in the settings picks other calls to be shown the same way. Voice on or off, zoom, centre and bullseye need the scope page open and connected; the other switches are the mod's own and always work. After the page was loaded anew, the voice may need one click on it; the page says so then. The same box shows the scope page's status messages, such as "No voice: is the voice service running?", above the call. It says "Scope not connected" once a scope that reported in this game session has stopped. The text can be turned off in the wheel; the box then shows only the status, and only while the wheel is open. With the wheel open it also says so when no scope has connected yet.
+The last picture call also stands as text in the HUD, top right under the weapon and flare boxes, while the voice is on; it goes 20 seconds after the voice has finished. **Cockpit text** in the settings picks other calls to be shown the same way. Voice on or off, zoom, centre and bullseye need the scope page open and connected; the other switches are the mod's own and always work. After the page was loaded anew, the voice may need one click on it; the page says so then. The same box shows the scope page's status messages, such as "No voice: is the voice service running?", above the call. It says "Scope not connected" once a scope that reported in this game session has stopped. The text can be turned off in the wheel; the box then shows only the status, and only while the wheel is open. With the wheel open it also says so when no scope has connected yet.
 
 The game saves the binding with your other ones. If you choose **Replace** for a key that is already taken, the game's own binding is removed and stays removed without the mod. **Restore defaults** clears the AWACS menu binding, and a game update could too; bind it again then.
 
