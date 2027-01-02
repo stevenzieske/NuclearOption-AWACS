@@ -96,7 +96,6 @@ internal sealed class Face
         words.rectTransform.sizeDelta = new Vector2(120, 100);
         words.alignment = TextAlignmentOptions.Center;
         words.textWrappingMode = TextWrappingModes.Normal;
-        // It shows words that came from the page.
         words.richText = false;
     }
 

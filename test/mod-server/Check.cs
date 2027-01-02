@@ -96,9 +96,11 @@ while (server.TryTake(out _)) waiting++;
 Check(waiting == 32, "reports nobody reads do not pile up");
 
 Check(Dial.Sector(0, 1, 6) == 0 && Dial.Sector(1, 0, 4) == 1 && Dial.Sector(0, -1, 6) == 3 && Dial.Sector(-1, 0, 4) == 3 && Dial.Sector(0.1, 0.1, 6) == -1, "a direction points at its entry, the middle at none");
-Check(Dial.Box(true, true, "No voice", "Picture") == "No voice\nPicture" && Dial.Box(true, true, "No voice", "") == "No voice" && Dial.Box(true, true, null, "Picture") == "Picture", "the box says the problem above the picture");
-Check(string.IsNullOrEmpty(Dial.Box(true, true, "", null)), "nothing to say, no box");
-Check(Dial.Box(false, true, "No voice", "Picture") == "Scope not connected" && Dial.Box(false, false, null, null) == null, "a scope is missed only after it was there");
+Check(Dial.Box(true, false, true, true, "No voice", "Picture") == "No voice\nPicture" && Dial.Box(true, false, true, true, "No voice", "") == "No voice" && Dial.Box(true, false, true, true, null, "Picture") == "Picture", "the box says the problem above the picture");
+Check(string.IsNullOrEmpty(Dial.Box(true, false, true, true, "", null)), "nothing to say, no box");
+Check(Dial.Box(true, false, false, true, "No voice", "Picture") == "Scope not connected" && Dial.Box(true, false, false, false, null, null) == null, "a scope is missed only after it was there");
+Check(Dial.Box(true, true, false, false, null, null) == "Scope not connected" && Dial.Box(false, true, false, false, null, null) == "Scope not connected", "with the wheel open it is missed in any case");
+Check(Dial.Box(false, true, true, true, "No voice", "Picture") == "No voice" && Dial.Box(false, false, true, true, "No voice", "Picture") == null, "switched off, the box says the problem while the wheel is open, and nothing else");
 var grip = new Grip();
 Check(grip.Update(true, 0) == Grip.Act.Open && grip.Update(true, 0.5) == Grip.Act.None && grip.Update(false, 1) == Grip.Act.Choose && !grip.Open, "held and let go chooses");
 Check(grip.Update(true, 2) == Grip.Act.Open && grip.Update(false, 2.1) == Grip.Act.None && grip.Open && grip.Update(true, 3) == Grip.Act.Choose && !grip.Open && grip.Update(false, 3.1) == Grip.Act.None, "tapped stays open until pressed again");

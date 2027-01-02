@@ -13,10 +13,17 @@ public static class Dial
         return ((int)Math.Round(turn * count) % count + count) % count;
     }
 
-    /// <summary>What the cockpit box says, the page's problem first; empty or null: no box. heard: a scope has reported before.</summary>
-    public static string Box(bool connected, bool heard, string problem, string picture)
+    /// <summary>
+    /// What the cockpit box says, the page's problem first; empty or null: no box. The open wheel has it say the status in
+    /// any case, as its entries may depend on it.
+    /// </summary>
+    /// <param name="on">The player wants the box.</param>
+    /// <param name="heard">A scope has reported before.</param>
+    public static string Box(bool on, bool wheel, bool connected, bool heard, string problem, string picture)
     {
-        if (!connected) return heard ? "Scope not connected" : null;
+        if (!on && !wheel) return null;
+        if (!on) picture = null;
+        if (!connected) return heard || wheel ? "Scope not connected" : null;
         if (string.IsNullOrEmpty(problem)) return picture;
         return string.IsNullOrEmpty(picture) ? problem : problem + "\n" + picture;
     }

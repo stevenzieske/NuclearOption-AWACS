@@ -82,8 +82,8 @@ internal sealed class Wheel
     /// <summary>Every frame. flying: in a mission and your aircraft not lost, so there is something to ask and set.</summary>
     public void Update(bool flying)
     {
-        readout.Show(flying && settings.PictureText.Value && !Away
-            ? Dial.Box(Connected, !float.IsNegativeInfinity(heard), (string)state["problem"], (string)state["picture"])
+        readout.Show(flying && !Away
+            ? Dial.Box(settings.PictureText.Value, IsOpen, Connected, !float.IsNegativeInfinity(heard), (string)state["problem"], (string)state["picture"])
             : null);
         if (!flying || Away || NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField || (!grip.Open && RadialMenuMain.IsInUse()))
         {
@@ -121,8 +121,6 @@ internal sealed class Wheel
         }
         var shown = Entries();
         var centre = chosen >= 0 && chosen < shown.Count ? shown[chosen].Label : "AWACS";
-        if (!Connected) centre += "\nScope not connected";
-        else if (!string.IsNullOrEmpty((string)state["problem"])) centre += "\n" + (string)state["problem"];
         if (!face.Show(shown, chosen, centre))
         {
             grip.Close(Binding.Held);
