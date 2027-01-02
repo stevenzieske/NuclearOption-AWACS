@@ -32,6 +32,7 @@ ICONS = {
     'close': 'M6 6l12 12M18 6L6 18',
     'home': 'M3 11l9-8 9 8M5 9v12h14V9M10 21v-6h4v6',
     'again': 'M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5',
+    'loadmaster': 'M3 10a9 7 0 0 1 18 0zM3 10l7 6M21 10l-7 6M9 16h6v5H9z',
 }
 NAMES = list(ICONS)
 paths = ''.join(f'<path transform="translate({i * S + 8} 8) scale({(S - 16) / 24})" d="{d}"/>' for i, d in enumerate(ICONS.values()))

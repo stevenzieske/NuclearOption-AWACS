@@ -196,7 +196,7 @@ internal sealed class Wheel
                     Switch("Vary small talk", "chat", settings.Varied),
                 };
             case "calls":
-                return new List<Entry>
+                var calls = new List<Entry>
                 {
                     back,
                     Call("Picture", "picture", "picture"),
@@ -207,6 +207,9 @@ internal sealed class Wheel
                     Call("Tower", "tower", "tower"),
                     Switch("Ground picture", "ground", settings.Ground),
                 };
+                // Its calls come from the drops of that mod.
+                if (FlightPlan.Installed) calls.Add(Call("Loadmaster", "loadmaster", "drop"));
+                return calls;
             case "scope":
                 return new List<Entry>
                 {

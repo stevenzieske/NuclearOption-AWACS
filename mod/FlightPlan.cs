@@ -1,4 +1,5 @@
 using System.Reflection;
+using BepInEx;
 using BepInEx.Bootstrap;
 using Newtonsoft.Json.Linq;
 
@@ -8,16 +9,18 @@ namespace NuclearOptionAwacs;
 internal static class FlightPlan
 {
     private static PropertyInfo cue;
+    /// <summary>Asked in a mission only: every mod has loaded by then.</summary>
+    public static bool Installed => Mod != null;
+    private static BaseUnityPlugin Mod => Chainloader.PluginInfos.TryGetValue("de.stevenzieske.nuclearoption.flightplan", out var info) ? info.Instance : null;
     private static bool looked;
 
     public static JToken Drop()
     {
         if (!looked)
         {
-            // Asked on the first snapshot of a mission: every mod has loaded by then.
             looked = true;
-            var link = Chainloader.PluginInfos.TryGetValue("de.stevenzieske.nuclearoption.flightplan", out var info) && info.Instance != null
-                ? info.Instance.GetType().Assembly.GetType("NuclearOptionFlightPlan.Link") : null;
+            var mod = Mod;
+            var link = mod == null ? null : mod.GetType().Assembly.GetType("NuclearOptionFlightPlan.Link");
             cue = link?.GetProperty("Cue");
         }
         return cue?.GetValue(null) is string json ? JToken.Parse(json) : JValue.CreateNull();

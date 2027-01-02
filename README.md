@@ -174,7 +174,7 @@ In the game's **Settings → Controls → Open Control Bindings Menu**, bind a k
 |---|---|
 | Main | Close, Bogey dope, Declare, Picture, Vector home, Say again, Voice, Calls, Scope |
 | Voice | voice on or off, female or male, louder, quieter, urgent delivery, vary the small talk |
-| Calls | picture, threat and merged, tripwire, SAM, check-in, tower, ground picture |
+| Calls | picture, threat and merged, tripwire, SAM, check-in, tower, ground picture, and the loadmaster's spoken calls with the Flight Plan Manager mod installed |
 | Scope | zoom in and out, centre on me, bullseye, cockpit text |
 
 The last picture call also stands as text in the HUD, under the weapon and flare boxes, while the voice is on; it goes 20 seconds after the voice has finished. **Cockpit text** in the settings picks other calls to be shown the same way. Voice on or off, zoom, centre and bullseye need the scope page open and connected; the other switches are the mod's own and always work. The first start of the voice may need one click on the page. The same box shows the scope page's status messages, such as "No voice: is the voice service running?", above the call. It says "Scope not connected" once a scope that reported in this game session has stopped. The text can be turned off in the wheel; the box then shows only the status, and only while the wheel is open. With the wheel open it also says so when no scope has connected yet.
