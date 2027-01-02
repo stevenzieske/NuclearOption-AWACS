@@ -13,7 +13,7 @@ namespace NuclearOptionAwacs;
 /// Streams what your faction knows to the scope page on this computer. Reads only.
 /// Unofficial community modification, not affiliated with Shockfront Studios.
 /// </summary>
-[BepInPlugin("de.stevenzieske.nuclearoption.awacs", "Nuclear Option AWACS", "0.2.0")]
+[BepInPlugin("de.stevenzieske.nuclearoption.awacs", "Nuclear Option AWACS", "0.3.0")]
 public class Plugin : BaseUnityPlugin
 {
     private readonly Dictionary<Unit, bool> rotors = new Dictionary<Unit, bool>();

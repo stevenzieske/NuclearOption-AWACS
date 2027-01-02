@@ -4,6 +4,8 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+## [0.3.0] - 2027-01-02
+
 ### Changed
 
 - The background chatter is now a room of six other controllers saying calls of their own, each with a voice, pace and distance of their own, instead of your last call muffled and repeated. It is heard behind the controller only, not behind your own or the tower's transmissions. The voice service makes the lines in the background and keeps them in `voice/cache/`; the six voices are downloaded once (about 36 MB). Restart the voice service after updating.
