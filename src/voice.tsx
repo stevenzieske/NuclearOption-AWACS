@@ -3,7 +3,7 @@ import { ask, inCockpit, MERGE, newMemory, picker, say, THREAT, watch, written, 
 import { LEVELS, record, transmit, type Levels, type Room } from './radio.ts';
 import { report, type Command } from './remote.ts';
 import { chatter, LINES, mentions, SEATS } from './room.ts';
-import { dropLine, dropTexts, newDropMemory } from './drop.ts';
+import { dropLine, dropTexts, newDropMemory, waits } from './drop.ts';
 import type { Picture } from './scope.ts';
 import { CALLS, readSettings, VOICES } from './settings.ts';
 import { duty, speaker, retry } from './speaker.ts';
@@ -167,15 +167,16 @@ export function Voice({ picture, request, command, given, live, there, beat, fee
     return made;
   };
   useEffect(() => {
-    if (loadmaster && token && drop) for (const text of dropTexts(drop.point)) void line(text).catch(() => {});
-  }, [loadmaster, token, voice, drop?.point]);
-  const playing = useRef<AudioBufferSourceNode | null>(null);
+    if (loadmaster && token && drop) for (const text of dropTexts(drop.point, drop.items)) void line(text).catch(() => {});
+  }, [loadmaster, token, voice, drop?.point, drop?.items]);
+  const playing = useRef<AudioBufferSourceNode[]>([]);
+  const spoken = useRef(0);
   useEffect(() => {
     if (!loadmaster || !drop || picture.paused) return;
     // Between two pictures the clock runs on by itself.
     const at = performance.now();
     const tick = () => {
-      const text = dropLine(dropped.current, drop, picture.time + Math.min(1, (performance.now() - at) / 1000));
+      const text = dropLine(dropped.current, drop, picture.time + Math.min(1, (performance.now() - at) / 1000), metric);
       if (!text) return;
       void line(text)
         .then((buffer) => {
@@ -185,15 +186,20 @@ export function Voice({ picture, request, command, given, live, there, beat, fee
           source.buffer = buffer;
           gain.gain.value = levels.volume / 100;
           source.connect(gain).connect(context.destination);
-          playing.current?.stop();
-          (playing.current = source).start();
+          const start = waits(text) ? Math.max(context.currentTime, spoken.current) : context.currentTime;
+          // Also those that have not begun yet.
+          if (!waits(text)) for (const other of playing.current.splice(0)) other.stop();
+          source.onended = () => (playing.current = playing.current.filter((other) => other !== source));
+          playing.current.push(source);
+          source.start(start);
+          spoken.current = start + buffer.duration;
         })
         .catch(() => setProblem('No voice: is the voice service running?'));
     };
     tick();
     const clock = setInterval(tick, 100);
     return () => clearInterval(clock);
-  }, [loadmaster, picture, voice, levels.volume]);
+  }, [loadmaster, picture, voice, levels.volume, metric]);
 
   // The other controllers are made one line at a time while the voice is on. The service keeps them on disk and
   // turns a line away while it has a call to make.

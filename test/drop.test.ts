@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dropLine, dropTexts, newDropMemory, type DropCue } from '../src/drop.ts';
+import { dropLine, dropTexts, newDropMemory, waits, type DropCue } from '../src/drop.ts';
 
 const cue = (rest: Partial<DropCue> = {}): DropCue => ({ point: 'Mesa', cargo: 'LCV25', items: 2, dropped: 0, release: 100, door: false, doorLead: 15, offTrack: false, targets: false, done: false, ...rest });
 
@@ -74,6 +74,51 @@ test('selected targets are mentioned once', () => {
 });
 
 test('every line of a run can be made in advance', () => {
-  assert.equal(new Set(dropTexts('Mesa')).size, 15);
-  assert.ok(dropTexts('Mesa').includes('One minute, Mesa.'));
+  assert.equal(new Set(dropTexts('Mesa', 1)).size, 18);
+  assert.deepEqual(dropTexts('Mesa', 4).slice(18), ['Two away.', 'Three away.']);
+  assert.ok(dropTexts('Mesa', 1).includes('One minute, Mesa.'));
+});
+
+test('a stick is counted out after the first item, the last one being load clear', () => {
+  const stick = (dropped: number, rest: Partial<DropCue> = {}) => ({ auto: true, run: 1, door: true, items: 4, dropped, ...rest });
+  assert.deepEqual(
+    run([[99.9, stick(0)], [100, stick(1, { release: 101.3 })], [101.3, stick(2, { release: 102.6 })], [101.4, stick(2, { release: 102.6 })], [102.6, stick(3, { release: 103.9 })], [103.9, stick(4, { done: true })], [104, stick(4, { done: true })]]),
+    ['Dropping, hold it steady.', 'Two away.', 'Three away.', 'Load clear.'],
+  );
+  // By hand, and with a picture missed in between.
+  assert.deepEqual(run([[99.8, stick(0, { auto: false })], [101, stick(1, { auto: false })], [103, stick(3, { auto: false })]]), ['Green light!', 'Three away.']);
+  assert.deepEqual(run([[99.9, stick(0, { items: 2 })], [100, stick(1, { items: 2 })], [101, stick(2, { items: 2, done: true })]]), ['Dropping, hold it steady.', 'Load clear.']);
+  // What was out before this run is not counted again.
+  assert.deepEqual(run([[90.1, stick(2, { run: 2, items: 5 })], [100, stick(3, { run: 2, items: 5 })], [101, stick(4, { run: 2, items: 5 })]]), ['Ten seconds.', 'Dropping, hold it steady.', 'Four away.']);
+});
+
+test('an older flight plan mod, without runs, is counted out too', () => {
+  assert.deepEqual(run([[99.8, { door: true, items: 3 }], [101, { door: true, items: 3, dropped: 1, release: 102 }], [102, { door: true, items: 3, dropped: 2, release: 103 }]]), ['Green light!', 'Two away.']);
+});
+
+/** What the flight plan mod sends after the drop, without a run. */
+const after = (note: DropCue['note'], rest: Partial<DropCue> = {}): Partial<DropCue> => ({ items: 0, release: -1000, door: true, run: 1, note, ...rest });
+const closed = { number: 1, what: 'closed' };
+
+test('the ramp and the landing are told once each', () => {
+  const done = { door: true, run: 1, done: true };
+  assert.deepEqual(run([[101, done], [106, after(closed)], [106.5, after(closed)], [160, after({ number: 2, what: 'down', way: 'on', miss: 0 })], [200, after({ number: 3, what: 'down', way: 'on', miss: 0 })]]), ['Load clear.', 'Ramp closed.', 'Load down, on target.', 'Load down, on target.']);
+  assert.deepEqual(run([[1, after({ number: 1, what: 'later' })], [2, after({ number: 2, what: 'down', way: 'up', miss: 90 })]]), []);
+});
+
+test('a miss in the units of the calls', () => {
+  const told = (way: string, miss: number, metric: boolean) => dropLine(newDropMemory(), cue(after({ number: 1, what: 'down', way, miss })), 500, metric);
+  assert.equal(told('short', 190, true), 'Load down, 200 metres short.');
+  assert.equal(told('right', 60, false), 'Load down, 200 feet right.');
+  assert.equal(told('left', 20, true), 'Load down, 50 metres left.');
+  assert.equal(told('reach', 0, true), "Load down, out of the ship's reach.");
+});
+
+test('a note during a run neither takes its calls nor starts it over', () => {
+  const next = { door: true, run: 2 };
+  assert.deepEqual(run([[41, next], [90.1, { ...next, note: closed }], [90.2, { ...next, note: closed }], [99.9, next]]), ['One minute, Mesa.', 'Ten seconds.', 'Ramp closed.', 'Green light!']);
+});
+
+test('only what can wait waits for the line before it', () => {
+  assert.deepEqual(['Two away.', 'Ramp closed.', 'Load down, 200 metres short.', 'Load clear.', 'Green light!'].map(waits), [true, true, true, false, false]);
 });

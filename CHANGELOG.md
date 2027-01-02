@@ -17,6 +17,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - The cockpit text box also shows the scope's status messages, such as "No voice: is the voice service running?", and "Scope not connected" after a connected scope stopped reporting. While the wheel is open it shows them even with the cockpit text off; the middle of the wheel names the entry only.
 - A loadmaster calls your air drops from the Flight Plan Manager mod: one minute, open the ramp, ten seconds, green light or no drop, load clear. A run joined late is called with the seconds left. Switch: *Loadmaster* in the settings, and in the wheel under *Calls* while that mod is installed.
 - On an automatic drop of the Flight Plan Manager mod the loadmaster says "ramp opening" and "dropping, hold it steady" instead of asking you, or "drop cancelled" with the reason.
+- With a current Flight Plan Manager the loadmaster counts a stick out ("two away"), says "ramp closed" after an automatic drop, and where the load came down: "load down, on target", or how far short, long, left or right, in the units of the calls.
 
 ### Fixed
 
